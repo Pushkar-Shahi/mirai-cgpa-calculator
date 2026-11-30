@@ -1,0 +1,260 @@
+import { ArrowRight, Check, RotateCcw, Sparkles, Target } from 'lucide-react';
+import { clamp } from '../lib/cgpaEngine';
+import { formatFixed2, getGradeBadgeClasses } from '../lib/gradeStyles';
+import type { WhatIfPortfolioResult } from '../types/cgpa';
+import { NumericDraftInput } from './NumericDraftInput';
+
+interface WhatIfSimulatorProps {
+  simulation: WhatIfPortfolioResult;
+  hasOverrides: boolean;
+  onChangeOverride: (courseId: string, finalExamPercent: number) => void;
+  onResetSimulator: () => void;
+  onApplySimulation: () => void;
+}
+
+function DeltaPill({ delta }: { delta: number }) {
+  if (Math.abs(delta) < 0.005) {
+    return (
+      <span className="font-mono-num rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+        0.00 Δ
+      </span>
+    );
+  }
+  const positive = delta > 0;
+  return (
+    <span
+      className={`font-mono-num rounded-full px-2 py-0.5 text-[11px] font-bold ${
+        positive
+          ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
+          : 'bg-rose-500/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300'
+      }`}
+    >
+      {positive ? '+' : ''}
+      {delta.toFixed(2)} Δ
+    </span>
+  );
+}
+
+export function WhatIfSimulator({
+  simulation,
+  hasOverrides,
+  onChangeOverride,
+  onResetSimulator,
+  onApplySimulation,
+}: WhatIfSimulatorProps) {
+  const { baseline, simulated, miraiDelta, finalDelta, courseSimulations } = simulation;
+
+  return (
+    <section
+      aria-label="What-If Final Exam Scenario Simulator"
+      className="rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-xs dark:border-indigo-500/25 dark:bg-[#0f172a]"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
+            <Sparkles className="h-4 w-4" />
+            &ldquo;What-If&rdquo; Final Exam Simulator
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Preview hypothetical Final Exam scores (0–100%) without changing your saved entries
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onResetSimulator}
+            disabled={!hasOverrides}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+          <button
+            type="button"
+            onClick={onApplySimulation}
+            disabled={!hasOverrides}
+            className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-indigo-700 disabled:opacity-40"
+          >
+            <Check className="h-3.5 w-3.5" />
+            Apply to Scores
+          </button>
+        </div>
+      </div>
+
+      {/* Simulated Portfolio Impact Summary */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Simulated Mirai CGPA
+            </span>
+            <DeltaPill delta={miraiDelta} />
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="font-mono-num text-sm font-medium text-slate-400 line-through">
+              {formatFixed2(baseline.miraiTrackCgpa)}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+            <span
+              data-testid="sim-mirai-cgpa"
+              className="font-mono-num text-xl font-extrabold text-teal-700 dark:text-teal-300"
+            >
+              {formatFixed2(simulated.miraiTrackCgpa)}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3 dark:border-indigo-500/20 dark:bg-indigo-500/10">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+              Simulated Final CGPA
+            </span>
+            <DeltaPill delta={finalDelta} />
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="font-mono-num text-sm font-medium text-slate-400 line-through">
+              {formatFixed2(baseline.finalCgpa)}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+            <span
+              data-testid="sim-final-cgpa"
+              className="font-mono-num text-xl font-extrabold text-slate-900 dark:text-white"
+            >
+              {formatFixed2(simulated.finalCgpa)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Course Final Exam Sliders */}
+      {courseSimulations.length === 0 ? (
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+          None of your current courses mark a component as &ldquo;Final Exam&rdquo;. Edit a course
+          scheme and toggle &ldquo;Final&rdquo; on a component to simulate it here.
+        </p>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {courseSimulations.map((sim) => {
+            const changed =
+              Math.abs(sim.simulatedFinalPercent - sim.currentFinalPercent) >= 0.05;
+            return (
+              <div
+                key={sim.courseId}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-900/50"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                        {sim.courseName}
+                      </span>
+                      <span className="font-mono-num text-[11px] text-slate-400">
+                        (Final Weight: {sim.finalExamMaxWeight} mks)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="font-mono-num text-slate-500 dark:text-slate-400">
+                      {sim.currentTotalScore.toFixed(1)}%
+                    </span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${getGradeBadgeClasses(
+                        sim.currentGrade
+                      )}`}
+                    >
+                      {sim.currentGrade}
+                    </span>
+                    <ArrowRight className="h-3 w-3 text-slate-400" />
+                    <span className="font-mono-num font-bold text-slate-900 dark:text-white">
+                      {sim.simulatedTotalScore.toFixed(1)}%
+                    </span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${getGradeBadgeClasses(
+                        sim.simulatedGrade
+                      )}`}
+                    >
+                      {sim.simulatedGrade} ({sim.simulatedCgpa.toFixed(1)})
+                    </span>
+                  </div>
+                </div>
+
+                {/* Slider + 0-100 input */}
+                <div className="mt-2.5 flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    aria-label={`What-If Final Exam score for ${sim.courseName}`}
+                    value={sim.simulatedFinalPercent}
+                    onChange={(e) =>
+                      onChangeOverride(sim.courseId, clamp(parseFloat(e.target.value), 0, 100))
+                    }
+                    className="studio-slider flex-1 bg-indigo-100 text-indigo-600 dark:bg-slate-700 dark:text-indigo-400"
+                  />
+                  <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-950">
+                    <NumericDraftInput
+                      value={sim.simulatedFinalPercent}
+                      min={0}
+                      max={100}
+                      step="1"
+                      decimals={1}
+                      ariaLabel={`What-If Final Exam numeric input for ${sim.courseName}`}
+                      onChangeValue={(nextPct) => onChangeOverride(sim.courseId, nextPct)}
+                      className="font-mono-num w-12 bg-transparent text-right text-xs font-bold text-slate-900 outline-none dark:text-white"
+                    />
+                    <span className="ml-0.5 text-[11px] font-semibold text-slate-400">%</span>
+                  </div>
+                  <span className="font-mono-num min-w-[68px] text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    = {sim.simulatedFinalMarks}/{sim.finalExamMaxWeight}
+                  </span>
+                </div>
+
+                {/* Actionable Target Pills */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {sim.minFinalToPassPercent !== null && sim.simulatedTotalScore < 40 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeOverride(sim.courseId, sim.minFinalToPassPercent!)
+                        }
+                        className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-2 py-0.5 font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                      >
+                        <Target className="h-3 w-3" />
+                        Jump to Pass (≥40%): {sim.minFinalToPassPercent}%
+                      </button>
+                    )}
+                    {sim.nextTierTarget && sim.nextTierTarget.requiredFinalPercent !== null && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeOverride(
+                            sim.courseId,
+                            sim.nextTierTarget!.requiredFinalPercent!
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                      >
+                        <Target className="h-3 w-3" />
+                        Target {sim.nextTierTarget.grade} ({sim.nextTierTarget.cgpa.toFixed(1)}):{' '}
+                        {sim.nextTierTarget.requiredFinalPercent}% Final
+                      </button>
+                    )}
+                  </div>
+                  {changed && (
+                    <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
+                      Modified from {sim.currentFinalPercent.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,374 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BreakdownAndRubricPanel } from './components/BreakdownAndRubricPanel';
+import { CourseInputPanel } from './components/CourseInputPanel';
+import { CourseModal } from './components/CourseModal';
+import { ExecutiveScorecard } from './components/ExecutiveScorecard';
+import { HeaderBar } from './components/HeaderBar';
+import { WhatIfSimulator } from './components/WhatIfSimulator';
+import { APP_PRESETS } from './data/presets';
+import { calculatePortfolio, simulateWhatIf } from './lib/cgpaEngine';
+import {
+  getDefaultPersistedState,
+  loadFromIndexedDb,
+  loadFromLocalStorage,
+  parseBackupJson,
+  saveToIndexedDb,
+  saveToLocalStorage,
+  type PersistedState,
+} from './lib/storage';
+import type { Course, PrecisionMode } from './types/cgpa';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function getSystemPrefersDark(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  );
+}
+
+function loadInitial(): { state: PersistedState; hadLocalSave: boolean } {
+  const prefersDark = getSystemPrefersDark();
+  const saved = loadFromLocalStorage(prefersDark);
+  if (saved) {
+    return { state: saved, hadLocalSave: true };
+  }
+  return { state: getDefaultPersistedState(prefersDark), hadLocalSave: false };
+}
+
+export function App() {
+  const [boot] = useState(loadInitial);
+  const hasUserEditedRef = useRef(false);
+
+  const [courses, setCourses] = useState<Course[]>(boot.state.courses);
+  const [universityCgpa, setUniversityCgpa] = useState<number>(boot.state.universityCgpa);
+  const [precisionMode, setPrecisionMode] = useState<PrecisionMode>(boot.state.precisionMode);
+  const [activePresetId, setActivePresetId] = useState<string>(boot.state.activePresetId);
+  const [isDark, setIsDark] = useState<boolean>(boot.state.isDark);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(boot.state.selectedCourseId);
+  const [simOverrides, setSimOverrides] = useState<Record<string, number>>(
+    boot.state.simOverrides
+  );
+
+  const [modalState, setModalState] = useState<
+    { open: false } | { open: true; mode: 'create' | 'edit'; course?: Course }
+  >({ open: false });
+  const [importError, setImportError] = useState<string | null>(null);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+    );
+  });
+
+  // Recover from IndexedDB if localStorage was unavailable or cleared before user edits
+  useEffect(() => {
+    if (boot.hadLocalSave) return;
+    let active = true;
+    loadFromIndexedDb(getSystemPrefersDark()).then((idbState) => {
+      if (!active || !idbState || hasUserEditedRef.current) return;
+      setCourses(idbState.courses);
+      setUniversityCgpa(idbState.universityCgpa);
+      setPrecisionMode(idbState.precisionMode);
+      setActivePresetId(idbState.activePresetId);
+      setIsDark(idbState.isDark);
+      setSelectedCourseId(idbState.selectedCourseId);
+      setSimOverrides(idbState.simOverrides);
+      saveToLocalStorage(idbState);
+    });
+    return () => {
+      active = false;
+    };
+  }, [boot.hadLocalSave]);
+
+  // Listen for PWA installability events
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsStandalone(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
+
+  // Keep a ref to latest snapshot so pagehide/beforeunload always flushes the latest values
+  const latestSnapshot = useMemo<PersistedState>(
+    () => ({
+      courses,
+      universityCgpa,
+      precisionMode,
+      activePresetId,
+      isDark,
+      selectedCourseId,
+      simOverrides,
+      updatedAt: Date.now(),
+    }),
+    [
+      courses,
+      universityCgpa,
+      precisionMode,
+      activePresetId,
+      isDark,
+      selectedCourseId,
+      simOverrides,
+    ]
+  );
+
+  const snapshotRef = useRef(latestSnapshot);
+  snapshotRef.current = latestSnapshot;
+
+  useEffect(() => {
+    saveToLocalStorage(latestSnapshot);
+    void saveToIndexedDb(latestSnapshot);
+  }, [latestSnapshot]);
+
+  useEffect(() => {
+    const flush = () => {
+      saveToLocalStorage(snapshotRef.current);
+      void saveToIndexedDb(snapshotRef.current);
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+    };
+  }, []);
+
+  const portfolio = useMemo(
+    () => calculatePortfolio(courses, universityCgpa, precisionMode),
+    [courses, universityCgpa, precisionMode]
+  );
+
+  const simulation = useMemo(
+    () => simulateWhatIf(courses, universityCgpa, simOverrides, precisionMode),
+    [courses, universityCgpa, simOverrides, precisionMode]
+  );
+
+  const hasSimOverrides = Object.keys(simOverrides).length > 0;
+
+  const markEdited = () => {
+    hasUserEditedRef.current = true;
+    setImportError(null);
+  };
+
+  const handleSelectPreset = (presetId: string) => {
+    const preset = APP_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    markEdited();
+    const cloned = structuredClone(preset.courses);
+    setCourses(cloned);
+    setUniversityCgpa(preset.universityCgpa);
+    setActivePresetId(preset.id);
+    setSelectedCourseId(cloned[0]?.id ?? '');
+    setSimOverrides({});
+  };
+
+  const handleUpdateCourse = (updated: Course) => {
+    markEdited();
+    setCourses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    setActivePresetId('custom');
+  };
+
+  const handleSaveCourseModal = (saved: Course) => {
+    markEdited();
+    if (modalState.open && modalState.mode === 'create') {
+      setCourses((prev) => [...prev, saved]);
+      setSelectedCourseId(saved.id);
+    } else {
+      setCourses((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
+    }
+    setActivePresetId('custom');
+    setModalState({ open: false });
+  };
+
+  const handleDeleteCourse = (courseId: string) => {
+    markEdited();
+    setCourses((prev) => {
+      const next = prev.filter((c) => c.id !== courseId);
+      if (selectedCourseId === courseId) {
+        setSelectedCourseId(next[0]?.id ?? '');
+      }
+      return next;
+    });
+    setSimOverrides((prev) => {
+      if (!(courseId in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[courseId];
+      return copy;
+    });
+    setActivePresetId('custom');
+  };
+
+  const handleApplySimulation = () => {
+    if (!hasSimOverrides) return;
+    markEdited();
+    setCourses((prev) =>
+      prev.map((course) => {
+        const pct = simOverrides[course.id];
+        if (pct === undefined) return course;
+        return {
+          ...course,
+          components: course.components.map((comp) =>
+            comp.kind === 'standard' && comp.isFinalExam
+              ? { ...comp, rawMarks: (pct / 100) * Math.max(0, comp.maxWeight) }
+              : comp
+          ),
+        };
+      })
+    );
+    setSimOverrides({});
+    setActivePresetId('custom');
+  };
+
+  const handleExportBackup = () => {
+    const blob = new Blob([JSON.stringify(snapshotRef.current, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mirai-cgpa-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportBackup = (file: File) => {
+    file.text().then((text) => {
+      const restored = parseBackupJson(text, getSystemPrefersDark());
+      if (!restored) {
+        setImportError('Invalid backup file. Please select a JSON file exported from Mirai CGPA Studio.');
+        return;
+      }
+      markEdited();
+      setCourses(restored.courses);
+      setUniversityCgpa(restored.universityCgpa);
+      setPrecisionMode(restored.precisionMode);
+      setActivePresetId(restored.activePresetId);
+      setIsDark(restored.isDark);
+      setSelectedCourseId(restored.selectedCourseId);
+      setSimOverrides(restored.simOverrides);
+    });
+  };
+
+  const handleInstallApp = async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    const result = await deferredInstallPrompt.userChoice;
+    if (result.outcome === 'accepted') {
+      setDeferredInstallPrompt(null);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#070d19] dark:text-slate-100">
+      <HeaderBar
+        activePresetId={activePresetId}
+        onSelectPreset={handleSelectPreset}
+        precisionMode={precisionMode}
+        onChangePrecisionMode={(mode) => {
+          markEdited();
+          setPrecisionMode(mode);
+        }}
+        isDark={isDark}
+        onToggleTheme={() => {
+          markEdited();
+          setIsDark((d) => !d);
+        }}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+        canPromptInstall={Boolean(deferredInstallPrompt)}
+        isStandalone={isStandalone}
+        onInstallApp={handleInstallApp}
+        importError={importError}
+      />
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Executive Live Scorecard */}
+        <ExecutiveScorecard
+          portfolio={portfolio}
+          precisionMode={precisionMode}
+          onChangeUniversityCgpa={(val) => {
+            markEdited();
+            setUniversityCgpa(val);
+            setActivePresetId('custom');
+          }}
+        />
+
+        {/* Two-Column Interactive Workspace */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <CourseInputPanel
+              courses={courses}
+              evaluatedCourses={portfolio.evaluatedCourses}
+              selectedCourseId={selectedCourseId}
+              onSelectCourse={setSelectedCourseId}
+              onUpdateCourse={handleUpdateCourse}
+              onOpenCreateModal={() => setModalState({ open: true, mode: 'create' })}
+              onOpenEditModal={(course) =>
+                setModalState({ open: true, mode: 'edit', course })
+              }
+              onDeleteCourse={handleDeleteCourse}
+            />
+          </div>
+
+          <div className="space-y-6 lg:sticky lg:top-20 lg:col-span-5">
+            <BreakdownAndRubricPanel
+              portfolio={portfolio}
+              selectedCourseId={selectedCourseId}
+              onSelectCourse={setSelectedCourseId}
+            />
+
+            <WhatIfSimulator
+              simulation={simulation}
+              hasOverrides={hasSimOverrides}
+              onChangeOverride={(courseId, pct) => {
+                markEdited();
+                setSimOverrides((prev) => ({ ...prev, [courseId]: pct }));
+              }}
+              onResetSimulator={() => {
+                markEdited();
+                setSimOverrides({});
+              }}
+              onApplySimulation={handleApplySimulation}
+            />
+          </div>
+        </div>
+      </main>
+
+      <footer className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 py-5 text-center text-xs text-slate-500 sm:px-6 lg:px-8 dark:border-slate-800/70 dark:text-slate-400">
+        Mirai School of Technology × University Track (60% / 40% Weighting) • Attendance Tiers,
+        &lt;40% Failing Override &amp; Percentile Rubric Engine • Offline-Ready PWA
+      </footer>
+
+      {modalState.open && (
+        <CourseModal
+          mode={modalState.mode}
+          initialCourse={modalState.course}
+          onSave={handleSaveCourseModal}
+          onClose={() => setModalState({ open: false })}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
