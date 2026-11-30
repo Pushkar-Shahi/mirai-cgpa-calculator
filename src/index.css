@@ -2,8 +2,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
   }
 
   .font-mono-num {
@@ -27,26 +39,48 @@
   }
 }
 
-/* Range slider styling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Range slider styling with touch-friendly mobile thumb */
 input[type='range'].studio-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
   outline: none;
+}
+
+@media (min-width: 640px) {
+  input[type='range'].studio-slider {
+    height: 6px;
+  }
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: currentColor;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
   cursor: pointer;
   transition: transform 0.12s ease;
+}
+
+@media (min-width: 640px) {
+  input[type='range'].studio-slider::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb:hover {
@@ -54,11 +88,19 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
 }
 
 input[type='range'].studio-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: currentColor;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
   cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  input[type='range'].studio-slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
 }

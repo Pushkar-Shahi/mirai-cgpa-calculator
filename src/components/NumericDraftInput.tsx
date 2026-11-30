@@ -47,6 +47,7 @@ export function NumericDraftInput({
     <input
       id={id}
       type="number"
+      inputMode="decimal"
       min={min}
       max={max}
       step={step}

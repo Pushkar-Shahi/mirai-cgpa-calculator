@@ -126,8 +126,12 @@ export function CourseInputPanel({
   return (
     <section aria-label="Interactive Course Data Input Panel" className="space-y-4">
       {/* Course Tabs + Add Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Mirai Track Courses">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          role="tablist"
+          aria-label="Mirai Track Courses"
+        >
           {courses.map((course, idx) => {
             const ev = evaluatedCourses[idx];
             const isSelected = course.id === activeCourse.id;
@@ -138,13 +142,13 @@ export function CourseInputPanel({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => onSelectCourse(course.id)}
-                className={`group flex items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition ${
+                className={`group flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition ${
                   isSelected
                     ? 'border-teal-500 bg-white text-slate-900 shadow-xs ring-2 ring-teal-500/15 dark:border-teal-400 dark:bg-[#0f172a] dark:text-white'
                     : 'border-slate-200 bg-slate-100/70 text-slate-600 hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <span className="max-w-[160px] truncate">{course.name}</span>
+                <span className="max-w-[140px] truncate sm:max-w-[160px]">{course.name}</span>
                 {ev && (
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${getGradeBadgeClasses(
@@ -162,7 +166,7 @@ export function CourseInputPanel({
         <button
           type="button"
           onClick={onOpenCreateModal}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f1e36] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-[#0f1e36] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 sm:self-auto dark:bg-teal-600 dark:hover:bg-teal-500"
         >
           <Plus className="h-3.5 w-3.5" />
           Add Course
@@ -170,7 +174,7 @@ export function CourseInputPanel({
       </div>
 
       {/* Active Course Card */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#0f172a]">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-[#0f172a]">
         {/* Course Card Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
@@ -326,14 +330,14 @@ export function CourseInputPanel({
                               ),
                             })
                           }
-                          className="font-mono-num w-14 bg-transparent text-right text-sm font-semibold text-slate-900 outline-none dark:text-white"
+                          className="font-mono-num w-14 bg-transparent text-right text-base font-semibold text-slate-900 outline-none sm:text-sm dark:text-white"
                         />
                         <span className="ml-1 text-xs font-semibold text-slate-400">%</span>
                       </div>
                     </div>
 
                     {/* Medical Certificate Toggle */}
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 sm:col-span-5 dark:border-slate-700 dark:bg-slate-950">
+                    <div className="flex min-h-[42px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 sm:col-span-5 dark:border-slate-700 dark:bg-slate-950">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
                         <HeartPulse
                           className={`h-3.5 w-3.5 ${
@@ -406,8 +410,8 @@ export function CourseInputPanel({
                 key={comp.id}
                 className="rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-slate-700"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-[180px] flex-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="w-full min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         {comp.name}
@@ -519,9 +523,9 @@ export function CourseInputPanel({
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Class Mean (%)
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
+                  <label className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 sm:justify-start dark:text-slate-300">
+                    <span>Class Mean (%)</span>
                     <NumericDraftInput
                       value={activeCourse.cohortMean}
                       min={20}
@@ -532,11 +536,11 @@ export function CourseInputPanel({
                       onChangeValue={(nextMean) =>
                         onUpdateCourse({ ...activeCourse, cohortMean: nextMean })
                       }
-                      className="font-mono-num w-16 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right text-xs font-bold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="font-mono-num w-16 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right text-base font-bold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </label>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Spread (SD)
+                  <label className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 sm:justify-start dark:text-slate-300">
+                    <span>Spread (SD)</span>
                     <NumericDraftInput
                       value={activeCourse.cohortStdDev}
                       min={4}
@@ -547,7 +551,7 @@ export function CourseInputPanel({
                       onChangeValue={(nextSd) =>
                         onUpdateCourse({ ...activeCourse, cohortStdDev: nextSd })
                       }
-                      className="font-mono-num w-16 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right text-xs font-bold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="font-mono-num w-16 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right text-base font-bold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </label>
                 </div>
@@ -593,7 +597,7 @@ export function CourseInputPanel({
                     onChangeValue={(nextPct) =>
                       onUpdateCourse({ ...activeCourse, manualPercentile: nextPct })
                     }
-                    className="font-mono-num w-12 bg-transparent text-right text-xs font-bold text-slate-900 outline-none dark:text-white"
+                    className="font-mono-num w-14 bg-transparent text-right text-base font-bold text-slate-900 outline-none sm:w-12 sm:text-xs dark:text-white"
                   />
                   <span className="ml-0.5 text-xs font-semibold text-slate-400">%</span>
                 </div>

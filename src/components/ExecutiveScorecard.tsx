@@ -78,31 +78,40 @@ export function ExecutiveScorecard({
 
   return (
     <section aria-label="Executive Live Scorecard" className="space-y-4">
-      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1.22fr]">
+      <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1.22fr]">
         {/* 1. Mirai Track Card (60%) */}
-        <div className="flex flex-col justify-between rounded-2xl border border-teal-200/70 bg-white p-5 shadow-xs dark:border-teal-500/20 dark:bg-[#0f172a]">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <span className="inline-flex items-center rounded-full bg-teal-500/10 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-teal-700 uppercase dark:bg-teal-400/15 dark:text-teal-300">
-                Mirai Track • 60% Weight
+        <div className="flex flex-col justify-between rounded-2xl border border-teal-200/70 bg-white p-3.5 shadow-xs sm:p-5 dark:border-teal-500/20 dark:bg-[#0f172a]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <span className="inline-flex items-center rounded-full bg-teal-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-teal-700 uppercase sm:px-2.5 sm:text-[11px] dark:bg-teal-400/15 dark:text-teal-300">
+                Mirai • 60%
               </span>
-              <h2 className="pt-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+              <div className="font-mono-num pt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:hidden dark:text-white">
+                {formatFixed2(miraiTrackCgpa)}
+              </div>
+              <h2 className="hidden pt-1 text-sm font-semibold text-slate-600 sm:block dark:text-slate-300">
                 Credit-Weighted GPA
               </h2>
-              <p className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
+              <p className="font-mono-num text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
                 {evaluatedCourses.length} {evaluatedCourses.length === 1 ? 'course' : 'courses'} •{' '}
-                {totalCredits.toFixed(1)} cr • {totalQualityPoints.toFixed(2)} QP
+                {totalCredits.toFixed(1)} cr
+                <span className="hidden sm:inline"> • {totalQualityPoints.toFixed(2)} QP</span>
               </p>
             </div>
-            <RadialGauge
-              value={miraiTrackCgpa}
-              strokeClass="stroke-teal-600 dark:stroke-teal-400"
-              label="/ 10.0"
-            />
+            <div className="hidden sm:block">
+              <RadialGauge
+                value={miraiTrackCgpa}
+                strokeClass="stroke-teal-600 dark:stroke-teal-400"
+                label="/ 10.0"
+              />
+            </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-            <span className="text-slate-500 dark:text-slate-400">Weighted Contribution (× 0.60)</span>
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] sm:mt-4 sm:pt-3 sm:text-xs dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400">
+              <span className="sm:hidden">× 0.60</span>
+              <span className="hidden sm:inline">Weighted Contribution (× 0.60)</span>
+            </span>
             <span className="font-mono-num font-bold text-teal-700 dark:text-teal-300">
               +{miraiContribution.toFixed(3)}
             </span>
@@ -117,21 +126,21 @@ export function ExecutiveScorecard({
         </div>
 
         {/* 2. University Track Card (40%) */}
-        <div className="flex flex-col justify-between rounded-2xl border border-blue-200/70 bg-white p-5 shadow-xs dark:border-blue-500/20 dark:bg-[#0f172a]">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 space-y-2">
-              <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-blue-700 uppercase dark:bg-blue-400/15 dark:text-blue-300">
-                University Track • 40% Weight
+        <div className="flex flex-col justify-between rounded-2xl border border-blue-200/70 bg-white p-3.5 shadow-xs sm:p-5 dark:border-blue-500/20 dark:bg-[#0f172a]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
+              <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-blue-700 uppercase sm:px-2.5 sm:text-[11px] dark:bg-blue-400/15 dark:text-blue-300">
+                Univ • 40%
               </span>
               <div className="flex items-center gap-2 pt-0.5">
                 <label
                   htmlFor="univ-cgpa-hero"
-                  className="text-sm font-semibold text-slate-600 dark:text-slate-300"
+                  className="text-xs font-semibold text-slate-600 sm:text-sm dark:text-slate-300"
                 >
-                  University CGPA
+                  Univ CGPA
                 </label>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <NumericDraftInput
                   id="univ-cgpa-hero"
                   value={universityTrackCgpa}
@@ -141,7 +150,7 @@ export function ExecutiveScorecard({
                   decimals={2}
                   ariaLabel="University CGPA"
                   onChangeValue={onChangeUniversityCgpa}
-                  className="font-mono-num w-24 rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 py-1 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-blue-500/30 dark:bg-slate-900 dark:text-white"
+                  className="font-mono-num w-full rounded-lg border border-blue-200 bg-blue-50/50 px-2.5 py-1 text-base font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:w-24 sm:text-sm dark:border-blue-500/30 dark:bg-slate-900 dark:text-white"
                 />
                 <input
                   type="range"
@@ -156,15 +165,20 @@ export function ExecutiveScorecard({
               </div>
             </div>
 
-            <RadialGauge
-              value={universityTrackCgpa}
-              strokeClass="stroke-blue-600 dark:stroke-blue-400"
-              label="/ 10.0"
-            />
+            <div className="hidden sm:block">
+              <RadialGauge
+                value={universityTrackCgpa}
+                strokeClass="stroke-blue-600 dark:stroke-blue-400"
+                label="/ 10.0"
+              />
+            </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-            <span className="text-slate-500 dark:text-slate-400">Weighted Contribution (× 0.40)</span>
+          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] sm:mt-4 sm:pt-3 sm:text-xs dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400">
+              <span className="sm:hidden">× 0.40</span>
+              <span className="hidden sm:inline">Weighted Contribution (× 0.40)</span>
+            </span>
             <span className="font-mono-num font-bold text-blue-700 dark:text-blue-300">
               +{universityContribution.toFixed(3)}
             </span>
@@ -178,8 +192,8 @@ export function ExecutiveScorecard({
           </div>
         </div>
 
-        {/* 3. Final Cumulative CGPA Hero Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-[#0f1e36] p-5 text-white shadow-md ring-1 ring-slate-900/10 dark:bg-gradient-to-br dark:from-[#102442] dark:to-[#0a1426] dark:ring-teal-400/20">
+        {/* 3. Final Cumulative CGPA Hero Card (First on mobile!) */}
+        <div className="relative order-first col-span-2 overflow-hidden rounded-2xl bg-[#0f1e36] p-4 text-white shadow-md ring-1 ring-slate-900/10 sm:p-5 lg:order-none lg:col-span-1 dark:bg-gradient-to-br dark:from-[#102442] dark:to-[#0a1426] dark:ring-teal-400/20">
           <div
             className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full bg-teal-400/15 blur-2xl"
             aria-hidden="true"

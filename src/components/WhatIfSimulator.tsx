@@ -181,7 +181,7 @@ export function WhatIfSimulator({
                 </div>
 
                 {/* Slider + 0-100 input */}
-                <div className="mt-2.5 flex items-center gap-3">
+                <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
                   <input
                     type="range"
                     min={0}
@@ -192,24 +192,26 @@ export function WhatIfSimulator({
                     onChange={(e) =>
                       onChangeOverride(sim.courseId, clamp(parseFloat(e.target.value), 0, 100))
                     }
-                    className="studio-slider flex-1 bg-indigo-100 text-indigo-600 dark:bg-slate-700 dark:text-indigo-400"
+                    className="studio-slider w-full flex-1 bg-indigo-100 text-indigo-600 dark:bg-slate-700 dark:text-indigo-400"
                   />
-                  <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-950">
-                    <NumericDraftInput
-                      value={sim.simulatedFinalPercent}
-                      min={0}
-                      max={100}
-                      step="1"
-                      decimals={1}
-                      ariaLabel={`What-If Final Exam numeric input for ${sim.courseName}`}
-                      onChangeValue={(nextPct) => onChangeOverride(sim.courseId, nextPct)}
-                      className="font-mono-num w-12 bg-transparent text-right text-xs font-bold text-slate-900 outline-none dark:text-white"
-                    />
-                    <span className="ml-0.5 text-[11px] font-semibold text-slate-400">%</span>
+                  <div className="flex items-center justify-between gap-2 sm:justify-end">
+                    <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 dark:border-slate-700 dark:bg-slate-950">
+                      <NumericDraftInput
+                        value={sim.simulatedFinalPercent}
+                        min={0}
+                        max={100}
+                        step="1"
+                        decimals={1}
+                        ariaLabel={`What-If Final Exam numeric input for ${sim.courseName}`}
+                        onChangeValue={(nextPct) => onChangeOverride(sim.courseId, nextPct)}
+                        className="font-mono-num w-14 bg-transparent text-right text-base font-bold text-slate-900 outline-none sm:w-12 sm:text-xs dark:text-white"
+                      />
+                      <span className="ml-0.5 text-xs font-semibold text-slate-400 sm:text-[11px]">%</span>
+                    </div>
+                    <span className="font-mono-num min-w-[68px] text-right text-xs font-semibold text-slate-500 sm:text-[11px] dark:text-slate-400">
+                      = {sim.simulatedFinalMarks}/{sim.finalExamMaxWeight}
+                    </span>
                   </div>
-                  <span className="font-mono-num min-w-[68px] text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    = {sim.simulatedFinalMarks}/{sim.finalExamMaxWeight}
-                  </span>
                 </div>
 
                 {/* Actionable Target Pills */}

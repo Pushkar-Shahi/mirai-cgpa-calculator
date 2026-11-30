@@ -204,13 +204,13 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="course-modal-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#0f172a]">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl dark:border-slate-700 dark:bg-[#0f172a]">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-800">
           <div>
             <h2 id="course-modal-title" className="text-lg font-bold text-slate-900 dark:text-white">
               {mode === 'create' ? 'Add Custom Mirai Track Course' : `Edit Scheme: ${draft.name}`}
@@ -229,7 +229,7 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <form onSubmit={handleSubmit} noValidate className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:space-y-5 sm:px-6 sm:py-5">
           {mode === 'create' && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/70">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -270,7 +270,7 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder="e.g. System Design"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-medium text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
             </div>
             <div className="sm:col-span-2">
@@ -282,7 +282,7 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
                 value={draft.code}
                 onChange={(e) => setDraft({ ...draft, code: e.target.value })}
                 placeholder="e.g. SYS-201"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-medium text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
             </div>
             <div className="sm:col-span-1">
@@ -303,7 +303,7 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
                 onChangeValue={(nextCredits) =>
                   setDraft({ ...draft, credits: Math.max(0.25, nextCredits) })
                 }
-                className="font-mono-num w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="font-mono-num w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
             </div>
           </div>
@@ -341,9 +341,9 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
               {draft.components.map((comp, index) => (
                 <div
                   key={comp.id}
-                  className="grid grid-cols-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900/60"
+                  className="grid grid-cols-2 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900/60"
                 >
-                  <div className="sm:col-span-5">
+                  <div className="col-span-2 sm:col-span-5">
                     <input
                       type="text"
                       value={comp.name}
@@ -351,23 +351,23 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
                         updateComponent(index, (c) => ({ ...c, name: e.target.value }))
                       }
                       aria-label={`Component ${index + 1} name`}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-base font-semibold text-slate-900 outline-none focus:border-teal-500 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                   </div>
-                  <div className="sm:col-span-3">
+                  <div className="col-span-1 sm:col-span-3">
                     <select
                       value={comp.kind}
                       onChange={(e) =>
                         handleToggleKind(index, e.target.value as 'attendance' | 'standard')
                       }
                       aria-label={`Component ${index + 1} rule type`}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-medium text-slate-700 outline-none sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                     >
                       <option value="standard">Standard Marks</option>
                       <option value="attendance">Attendance Rule</option>
                     </select>
                   </div>
-                  <div className="flex items-center gap-1.5 sm:col-span-2">
+                  <div className="col-span-1 flex items-center gap-1.5 sm:col-span-2">
                     <NumericDraftInput
                       value={comp.maxWeight}
                       min={0}
@@ -382,11 +382,11 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
                             : { ...c, maxWeight: nextMax }
                         )
                       }
-                      className="font-mono-num w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-xs font-bold text-slate-900 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="font-mono-num w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-base font-bold text-slate-900 outline-none focus:border-teal-500 sm:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                     />
                     <span className="text-[11px] font-medium text-slate-400">mks</span>
                   </div>
-                  <div className="flex items-center justify-end gap-1.5 sm:col-span-2">
+                  <div className="col-span-2 flex items-center justify-end gap-1.5 sm:col-span-2">
                     {comp.kind === 'standard' && (
                       <button
                         type="button"

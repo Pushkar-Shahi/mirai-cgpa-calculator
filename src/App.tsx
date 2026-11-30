@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Sparkles, Table2 } from 'lucide-react';
 import { BreakdownAndRubricPanel } from './components/BreakdownAndRubricPanel';
 import { CourseInputPanel } from './components/CourseInputPanel';
 import { CourseModal } from './components/CourseModal';
@@ -7,6 +8,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { WhatIfSimulator } from './components/WhatIfSimulator';
 import { APP_PRESETS } from './data/presets';
 import { calculatePortfolio, simulateWhatIf } from './lib/cgpaEngine';
+import { formatFixed2 } from './lib/gradeStyles';
 import {
   getDefaultPersistedState,
   loadFromIndexedDb,
@@ -56,6 +58,7 @@ export function App() {
   const [modalState, setModalState] = useState<
     { open: false } | { open: true; mode: 'create' | 'edit'; course?: Course }
   >({ open: false });
+  const [mobileTab, setMobileTab] = useState<'courses' | 'breakdown' | 'whatif'>('courses');
   const [importError, setImportError] = useState<string | null>(null);
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -301,7 +304,7 @@ export function App() {
         importError={importError}
       />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl space-y-4 px-3.5 pt-4 pb-32 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-8 lg:pb-8">
         {/* Executive Live Scorecard */}
         <ExecutiveScorecard
           portfolio={portfolio}
@@ -313,9 +316,9 @@ export function App() {
           }}
         />
 
-        {/* Two-Column Interactive Workspace */}
+        {/* Two-Column Interactive Workspace on Desktop; Focused Tabs on Mobile */}
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+          <div className={mobileTab === 'courses' ? 'block lg:col-span-7' : 'hidden lg:col-span-7 lg:block'}>
             <CourseInputPanel
               courses={courses}
               evaluatedCourses={portfolio.evaluatedCourses}
@@ -330,34 +333,100 @@ export function App() {
             />
           </div>
 
-          <div className="space-y-6 lg:sticky lg:top-20 lg:col-span-5">
-            <BreakdownAndRubricPanel
-              portfolio={portfolio}
-              selectedCourseId={selectedCourseId}
-              onSelectCourse={setSelectedCourseId}
-            />
+          <div
+            className={
+              mobileTab === 'courses'
+                ? 'hidden space-y-6 lg:sticky lg:top-20 lg:col-span-5 lg:block'
+                : 'space-y-6 lg:sticky lg:top-20 lg:col-span-5'
+            }
+          >
+            <div className={mobileTab === 'breakdown' ? 'block' : 'hidden lg:block'}>
+              <BreakdownAndRubricPanel
+                portfolio={portfolio}
+                selectedCourseId={selectedCourseId}
+                onSelectCourse={setSelectedCourseId}
+              />
+            </div>
 
-            <WhatIfSimulator
-              simulation={simulation}
-              hasOverrides={hasSimOverrides}
-              onChangeOverride={(courseId, pct) => {
-                markEdited();
-                setSimOverrides((prev) => ({ ...prev, [courseId]: pct }));
-              }}
-              onResetSimulator={() => {
-                markEdited();
-                setSimOverrides({});
-              }}
-              onApplySimulation={handleApplySimulation}
-            />
+            <div className={mobileTab === 'whatif' ? 'block' : 'hidden lg:block'}>
+              <WhatIfSimulator
+                simulation={simulation}
+                hasOverrides={hasSimOverrides}
+                onChangeOverride={(courseId, pct) => {
+                  markEdited();
+                  setSimOverrides((prev) => ({ ...prev, [courseId]: pct }));
+                }}
+                onResetSimulator={() => {
+                  markEdited();
+                  setSimOverrides({});
+                }}
+                onApplySimulation={handleApplySimulation}
+              />
+            </div>
           </div>
         </div>
       </main>
 
-      <footer className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 py-5 text-center text-xs text-slate-500 sm:px-6 lg:px-8 dark:border-slate-800/70 dark:text-slate-400">
+      <footer className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 pt-5 pb-28 text-center text-xs text-slate-500 sm:px-6 lg:px-8 lg:pb-6 dark:border-slate-800/70 dark:text-slate-400">
         Mirai School of Technology × University Track (60% / 40% Weighting) • Attendance Tiers,
         &lt;40% Failing Override &amp; Percentile Rubric Engine • Offline-Ready PWA
       </footer>
+
+      {/* Sticky Mobile Bottom Dock: Always-Visible Live CGPA Strip + 3-Tab Switcher */}
+      <nav
+        aria-label="Mobile workspace navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-[#0b1322]/95"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-1.5 text-[11px] dark:border-slate-800/80">
+          <div className="flex items-center gap-2 font-mono-num">
+            <span className="text-slate-500 dark:text-slate-400">
+              M <strong className="text-teal-600 dark:text-teal-300">{formatFixed2(portfolio.miraiTrackCgpa)}</strong>
+            </span>
+            <span className="text-slate-300 dark:text-slate-700">•</span>
+            <span className="text-slate-500 dark:text-slate-400">
+              U <strong className="text-blue-600 dark:text-blue-300">{formatFixed2(portfolio.universityTrackCgpa)}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-2 font-mono-num">
+            <span className="font-semibold text-slate-500 dark:text-slate-400">Final:</span>
+            <span className="rounded-md bg-[#0f1e36] px-2 py-0.5 text-xs font-extrabold text-white dark:bg-teal-500/20 dark:text-teal-200">
+              {formatFixed2(portfolio.finalCgpa)}
+            </span>
+            {hasSimOverrides && (
+              <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                Sim {formatFixed2(simulation.simulated.finalCgpa)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
+          {[
+            { id: 'courses' as const, label: 'Scores', icon: BookOpen },
+            { id: 'breakdown' as const, label: 'Breakdown', icon: Table2 },
+            { id: 'whatif' as const, label: 'What-If', icon: Sparkles },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = mobileTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setMobileTab(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
+                  active
+                    ? 'bg-teal-500/12 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {modalState.open && (
         <CourseModal

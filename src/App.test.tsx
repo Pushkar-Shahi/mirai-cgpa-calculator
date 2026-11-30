@@ -219,4 +219,23 @@ describe('Mirai × University CGPA Studio UI', () => {
     ).toBe('90');
     expect(screen.getByTestId('final-cgpa-value').textContent).toBe(expectedFinalBeforeUnmount);
   });
+
+  it('switches mobile bottom dock navigation tabs cleanly', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const nav = screen.getByRole('navigation', { name: /mobile workspace navigation/i });
+    const breakdownBtn = within(nav).getByRole('button', { name: 'Breakdown' });
+    const whatIfBtn = within(nav).getByRole('button', { name: 'What-If' });
+    const scoresBtn = within(nav).getByRole('button', { name: 'Scores' });
+
+    await user.click(breakdownBtn);
+    expect(breakdownBtn.getAttribute('aria-current')).toBe('page');
+
+    await user.click(whatIfBtn);
+    expect(whatIfBtn.getAttribute('aria-current')).toBe('page');
+
+    await user.click(scoresBtn);
+    expect(scoresBtn.getAttribute('aria-current')).toBe('page');
+  });
 });
