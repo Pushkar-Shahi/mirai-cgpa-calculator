@@ -238,4 +238,20 @@ describe('Mirai × University CGPA Studio UI', () => {
     await user.click(scoresBtn);
     expect(scoresBtn.getAttribute('aria-current')).toBe('page');
   });
+
+  it('supports keyboard Escape closing on CourseModal and provides skip-to-content link', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole('link', { name: /skip to main content/i }).getAttribute('href')).toBe(
+      '#main-content'
+    );
+
+    const addCourseBtn = screen.getByRole('button', { name: /add course/i });
+    await user.click(addCourseBtn);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

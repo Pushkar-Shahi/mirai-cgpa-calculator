@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Scale, Trash2, X } from 'lucide-react';
 import { createDsaTemplate, createWebDevTemplate } from '../data/presets';
 import { clamp } from '../lib/cgpaEngine';
@@ -66,6 +66,24 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
     initialCourse ? structuredClone(initialCourse) : createEmptyCourse()
   );
   const [error, setError] = useState<string | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    nameInputRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [onClose]);
 
   const totalWeight = draft.components.reduce((sum, c) => sum + Math.max(0, c.maxWeight), 0);
 
@@ -204,10 +222,13 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="course-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl dark:border-slate-700 dark:bg-[#0f172a]">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-800">
@@ -215,7 +236,7 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
             <h2 id="course-modal-title" className="text-lg font-bold text-slate-900 dark:text-white">
               {mode === 'create' ? 'Add Custom Mirai Track Course' : `Edit Scheme: ${draft.name}`}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Configure course credits and assessment weights (recommended sum: 100 marks)
             </p>
           </div>
@@ -223,9 +244,9 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:h-9 sm:w-9 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -266,6 +287,7 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
                 Course Name
               </label>
               <input
+                ref={nameInputRef}
                 type="text"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -435,13 +457,13 @@ export function CourseModal({ mode, initialCourse, onSave, onClose }: CourseModa
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="min-h-[44px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:min-h-[36px] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-700"
+              className="min-h-[44px] rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-700 md:min-h-[36px]"
             >
               {mode === 'create' ? 'Add Course to Mirai Track' : 'Save Course Changes'}
             </button>

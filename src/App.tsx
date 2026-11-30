@@ -282,7 +282,14 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#070d19] dark:text-slate-100">
+    <div className="min-h-dvh bg-slate-50 text-slate-900 transition-colors dark:bg-[#070d19] dark:text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-teal-600 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <HeaderBar
         activePresetId={activePresetId}
         onSelectPreset={handleSelectPreset}
@@ -304,7 +311,10 @@ export function App() {
         importError={importError}
       />
 
-      <main className="mx-auto max-w-7xl space-y-4 px-3.5 pt-4 pb-32 sm:space-y-6 sm:px-6 sm:pt-6 lg:px-8 lg:pb-8">
+      <main
+        id="main-content"
+        className="mx-auto max-w-7xl space-y-4 px-3.5 pt-4 pb-32 sm:space-y-6 sm:px-6 sm:pt-6 md:pb-8 lg:px-8 2xl:max-w-[1440px]"
+      >
         {/* Executive Live Scorecard */}
         <ExecutiveScorecard
           portfolio={portfolio}
@@ -316,9 +326,9 @@ export function App() {
           }}
         />
 
-        {/* Two-Column Interactive Workspace on Desktop; Focused Tabs on Mobile */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <div className={mobileTab === 'courses' ? 'block lg:col-span-7' : 'hidden lg:col-span-7 lg:block'}>
+        {/* Responsive Bento Grid: Focused 3-Tab Workspace (< md), Tablet 2-Col Bento (md–lg), Sticky Desktop Split (lg+) */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
+          <div className={mobileTab === 'courses' ? 'block md:block lg:col-span-7' : 'hidden md:block lg:col-span-7'}>
             <CourseInputPanel
               courses={courses}
               evaluatedCourses={portfolio.evaluatedCourses}
@@ -336,11 +346,11 @@ export function App() {
           <div
             className={
               mobileTab === 'courses'
-                ? 'hidden space-y-6 lg:sticky lg:top-20 lg:col-span-5 lg:block'
-                : 'space-y-6 lg:sticky lg:top-20 lg:col-span-5'
+                ? 'hidden gap-5 md:grid md:grid-cols-2 lg:sticky lg:top-20 lg:col-span-5 lg:grid-cols-1 lg:gap-6'
+                : 'grid grid-cols-1 gap-5 md:grid-cols-2 lg:sticky lg:top-20 lg:col-span-5 lg:grid-cols-1 lg:gap-6'
             }
           >
-            <div className={mobileTab === 'breakdown' ? 'block' : 'hidden lg:block'}>
+            <div className={mobileTab === 'breakdown' ? 'block' : 'hidden md:block'}>
               <BreakdownAndRubricPanel
                 portfolio={portfolio}
                 selectedCourseId={selectedCourseId}
@@ -348,7 +358,7 @@ export function App() {
               />
             </div>
 
-            <div className={mobileTab === 'whatif' ? 'block' : 'hidden lg:block'}>
+            <div className={mobileTab === 'whatif' ? 'block' : 'hidden md:block'}>
               <WhatIfSimulator
                 simulation={simulation}
                 hasOverrides={hasSimOverrides}
@@ -367,40 +377,40 @@ export function App() {
         </div>
       </main>
 
-      <footer className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 pt-5 pb-28 text-center text-xs text-slate-500 sm:px-6 lg:px-8 lg:pb-6 dark:border-slate-800/70 dark:text-slate-400">
+      <footer className="mx-auto max-w-7xl border-t border-slate-200/70 px-4 pt-5 pb-28 text-center text-xs text-slate-600 sm:px-6 md:pb-6 lg:px-8 2xl:max-w-[1440px] dark:border-slate-800/70 dark:text-slate-300">
         Mirai School of Technology × University Track (60% / 40% Weighting) • Attendance Tiers,
         &lt;40% Failing Override &amp; Percentile Rubric Engine • Offline-Ready PWA
       </footer>
 
-      {/* Sticky Mobile Bottom Dock: Always-Visible Live CGPA Strip + 3-Tab Switcher */}
+      {/* Sticky Phone Bottom Dock (< md): Live CGPA Strip + 3-Tab Switcher */}
       <nav
         aria-label="Mobile workspace navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur-md lg:hidden dark:border-slate-800 dark:bg-[#0b1322]/95"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-[#0b1322]/95"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-1.5 text-[11px] dark:border-slate-800/80">
-          <div className="flex items-center gap-2 font-mono-num">
-            <span className="text-slate-500 dark:text-slate-400">
-              M <strong className="text-teal-600 dark:text-teal-300">{formatFixed2(portfolio.miraiTrackCgpa)}</strong>
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-1.5 text-xs dark:border-slate-800/80">
+          <div className="font-mono-num flex items-center gap-2">
+            <span className="text-slate-600 dark:text-slate-300">
+              M <strong className="text-teal-700 dark:text-teal-300">{formatFixed2(portfolio.miraiTrackCgpa)}</strong>
             </span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="text-slate-500 dark:text-slate-400">
-              U <strong className="text-blue-600 dark:text-blue-300">{formatFixed2(portfolio.universityTrackCgpa)}</strong>
+            <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">•</span>
+            <span className="text-slate-600 dark:text-slate-300">
+              U <strong className="text-blue-700 dark:text-blue-300">{formatFixed2(portfolio.universityTrackCgpa)}</strong>
             </span>
           </div>
-          <div className="flex items-center gap-2 font-mono-num">
-            <span className="font-semibold text-slate-500 dark:text-slate-400">Final:</span>
+          <div className="font-mono-num flex items-center gap-2">
+            <span className="font-semibold text-slate-600 dark:text-slate-300">Final:</span>
             <span className="rounded-md bg-[#0f1e36] px-2 py-0.5 text-xs font-extrabold text-white dark:bg-teal-500/20 dark:text-teal-200">
               {formatFixed2(portfolio.finalCgpa)}
             </span>
             {hasSimOverrides && (
-              <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+              <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[11px] font-bold text-indigo-800 dark:text-indigo-200">
                 Sim {formatFixed2(simulation.simulated.finalCgpa)}
               </span>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
+        <div className="grid grid-cols-3 gap-2 px-2 py-1.5">
           {[
             { id: 'courses' as const, label: 'Scores', icon: BookOpen },
             { id: 'breakdown' as const, label: 'Breakdown', icon: Table2 },
@@ -414,13 +424,13 @@ export function App() {
                 type="button"
                 onClick={() => setMobileTab(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
+                className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-xs font-bold transition ${
                   active
-                    ? 'bg-teal-500/12 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'bg-teal-500/15 text-teal-800 dark:bg-teal-400/15 dark:text-teal-300'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );

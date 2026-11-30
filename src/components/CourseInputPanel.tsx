@@ -142,16 +142,16 @@ export function CourseInputPanel({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => onSelectCourse(course.id)}
-                className={`group flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition ${
+                className={`group flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-left text-xs font-semibold transition md:min-h-[36px] ${
                   isSelected
-                    ? 'border-teal-500 bg-white text-slate-900 shadow-xs ring-2 ring-teal-500/15 dark:border-teal-400 dark:bg-[#0f172a] dark:text-white'
-                    : 'border-slate-200 bg-slate-100/70 text-slate-600 hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
+                    ? 'border-teal-600 bg-white text-slate-900 shadow-xs ring-2 ring-teal-500/20 dark:border-teal-400 dark:bg-[#0f172a] dark:text-white'
+                    : 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'
                 }`}
               >
                 <span className="max-w-[140px] truncate sm:max-w-[160px]">{course.name}</span>
                 {ev && (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${getGradeBadgeClasses(
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${getGradeBadgeClasses(
                       ev.grade
                     )}`}
                   >
@@ -166,9 +166,9 @@ export function CourseInputPanel({
         <button
           type="button"
           onClick={onOpenCreateModal}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-[#0f1e36] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 sm:self-auto dark:bg-teal-600 dark:hover:bg-teal-500"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-[#0f1e36] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 sm:self-auto md:min-h-[36px] dark:bg-teal-600 dark:hover:bg-teal-500"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
           Add Course
         </button>
       </div>
@@ -179,13 +179,13 @@ export function CourseInputPanel({
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold tracking-wider text-slate-600 uppercase dark:bg-slate-800 dark:text-slate-300">
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold tracking-wider text-slate-700 uppercase dark:bg-slate-800 dark:text-slate-200">
                 {activeCourse.code}
               </span>
-              <span className="rounded-md bg-teal-500/10 px-2 py-0.5 text-[11px] font-bold text-teal-700 dark:bg-teal-400/15 dark:text-teal-300">
+              <span className="rounded-md bg-teal-500/15 px-2 py-0.5 text-[11px] font-bold text-teal-800 dark:bg-teal-400/15 dark:text-teal-300">
                 {activeCourse.credits.toFixed(1)} Credits
               </span>
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 Weight Total: {activeEval.totalMaxWeight} marks
               </span>
             </div>
@@ -194,16 +194,16 @@ export function CourseInputPanel({
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Live Course Score & Grade Pill */}
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2 dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/90 px-3.5 py-2 dark:border-slate-700 dark:bg-slate-900">
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                   Total Score
                 </div>
                 <div className="font-mono-num text-sm font-bold text-slate-900 dark:text-white">
                   {activeEval.totalScorePercent.toFixed(2)}%
-                  <span className="ml-1 text-[11px] font-normal text-slate-400">
+                  <span className="ml-1 text-xs font-normal text-slate-600 dark:text-slate-300">
                     ({activeEval.totalEarnedMarks}/{activeEval.totalMaxWeight})
                   </span>
                 </div>
@@ -219,19 +219,21 @@ export function CourseInputPanel({
                 </span>
                 <div className="font-mono-num text-sm font-bold text-slate-900 dark:text-white">
                   {activeEval.cgpa.toFixed(1)}
-                  <span className="block text-[10px] font-normal text-slate-400">CGPA</span>
+                  <span className="block text-[11px] font-normal text-slate-600 dark:text-slate-300">
+                    CGPA
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onOpenEditModal(activeCourse)}
                 title="Edit course credits or component weights"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 md:min-h-[36px] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <Edit3 className="h-3.5 w-3.5" />
+                <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                 Edit Scheme
               </button>
               <button
@@ -239,9 +241,9 @@ export function CourseInputPanel({
                 onClick={() => onDeleteCourse(activeCourse.id)}
                 title="Delete course"
                 aria-label={`Delete ${activeCourse.name}`}
-                className="rounded-xl border border-slate-200 p-2 text-slate-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 md:min-h-[36px] md:min-w-[36px] dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -312,7 +314,7 @@ export function CourseInputPanel({
                         }}
                         className="studio-slider flex-1 bg-slate-200 text-teal-600 dark:bg-slate-700 dark:text-teal-400"
                       />
-                      <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950">
+                      <div className="flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 md:min-h-[36px] dark:border-slate-700 dark:bg-slate-950">
                         <NumericDraftInput
                           value={comp.attendancePercent}
                           min={0}
@@ -332,21 +334,22 @@ export function CourseInputPanel({
                           }
                           className="font-mono-num w-14 bg-transparent text-right text-base font-semibold text-slate-900 outline-none sm:text-sm dark:text-white"
                         />
-                        <span className="ml-1 text-xs font-semibold text-slate-400">%</span>
+                        <span className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-400">%</span>
                       </div>
                     </div>
 
                     {/* Medical Certificate Toggle */}
-                    <div className="flex min-h-[42px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 sm:col-span-5 dark:border-slate-700 dark:bg-slate-950">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 sm:col-span-5 md:min-h-[38px] dark:border-slate-700 dark:bg-slate-950">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                         <HeartPulse
                           className={`h-3.5 w-3.5 ${
-                            inMedicalWindow ? 'text-amber-500' : 'text-slate-400'
+                            inMedicalWindow ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
                           }`}
+                          aria-hidden="true"
                         />
                         Med. Certificate
                       </span>
-                      <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
+                      <div className="flex gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
                         <button
                           type="button"
                           onClick={() =>
@@ -359,10 +362,10 @@ export function CourseInputPanel({
                               ),
                             })
                           }
-                          className={`rounded-md px-2.5 py-0.5 text-xs font-semibold transition ${
+                          className={`min-h-[36px] rounded-md px-3 py-1 text-xs font-semibold transition md:min-h-[28px] md:px-2.5 ${
                             !comp.hasMedicalCertificate
                               ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-700 dark:text-white'
-                              : 'text-slate-500 dark:text-slate-400'
+                              : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           No
@@ -379,10 +382,10 @@ export function CourseInputPanel({
                               ),
                             })
                           }
-                          className={`rounded-md px-2.5 py-0.5 text-xs font-semibold transition ${
+                          className={`min-h-[36px] rounded-md px-3 py-1 text-xs font-semibold transition md:min-h-[28px] md:px-2.5 ${
                             comp.hasMedicalCertificate
                               ? 'bg-teal-600 text-white shadow-2xs'
-                              : 'text-slate-500 dark:text-slate-400'
+                              : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           Yes
@@ -391,10 +394,10 @@ export function CourseInputPanel({
                     </div>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                     <span>Rule Tier: {evalComp.attendanceTierLabel}</span>
                     {inMedicalWindow && (
-                      <span className="font-semibold text-amber-600 dark:text-amber-400">
+                      <span className="font-semibold text-amber-700 dark:text-amber-300">
                         60%–74.99% window: Med. Certificate toggles 0 vs 4 marks
                       </span>
                     )}
@@ -457,25 +460,25 @@ export function CourseInputPanel({
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+              <TrendingUp className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
               <div>
                 <h3 className="text-xs font-bold tracking-wide text-slate-800 uppercase dark:text-slate-200">
                   Percentile Rubric Resolution (Score ≥ 40%)
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   Estimate cohort percentile dynamically from class curve or enter your exact rank
                 </p>
               </div>
             </div>
 
-            <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-950">
+            <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950">
               <button
                 type="button"
                 onClick={() => onUpdateCourse({ ...activeCourse, gradingMode: 'cohort' })}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition md:min-h-[30px] md:py-1 ${
                   activeCourse.gradingMode === 'cohort'
                     ? 'bg-teal-600 text-white shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
                 }`}
               >
                 Cohort Estimator
@@ -483,10 +486,10 @@ export function CourseInputPanel({
               <button
                 type="button"
                 onClick={() => onUpdateCourse({ ...activeCourse, gradingMode: 'manual' })}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition md:min-h-[30px] md:py-1 ${
                   activeCourse.gradingMode === 'manual'
                     ? 'bg-teal-600 text-white shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
                 }`}
               >
                 Manual Override
@@ -498,7 +501,7 @@ export function CourseInputPanel({
             <div className="mt-4 grid grid-cols-1 items-center gap-4 md:grid-cols-12">
               <div className="space-y-2.5 md:col-span-7">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Cohort Difficulty:
                   </span>
                   {[
@@ -512,10 +515,10 @@ export function CourseInputPanel({
                       onClick={() =>
                         onUpdateCourse({ ...activeCourse, cohortMean: preset.mean })
                       }
-                      className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
+                      className={`min-h-[38px] rounded-lg border px-2.5 py-1 text-xs font-semibold transition md:min-h-[28px] md:py-0.5 md:text-[11px] ${
                         activeCourse.cohortMean === preset.mean
-                          ? 'border-teal-500 bg-teal-500/10 text-teal-700 dark:text-teal-300'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                          ? 'border-teal-600 bg-teal-500/15 text-teal-800 dark:border-teal-400 dark:text-teal-300'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
                       }`}
                     >
                       {preset.label}
@@ -569,7 +572,7 @@ export function CourseInputPanel({
           ) : (
             <div className="mt-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-12">
               <div className="flex items-center gap-3 sm:col-span-7">
-                <Sliders className="h-4 w-4 shrink-0 text-slate-400" />
+                <Sliders className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                 <input
                   type="range"
                   min={1}
@@ -585,8 +588,8 @@ export function CourseInputPanel({
                   }
                   className="studio-slider flex-1 bg-slate-200 text-teal-600 dark:bg-slate-700 dark:text-teal-400"
                 />
-                <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 dark:border-slate-700 dark:bg-slate-950">
-                  <span className="mr-1 text-xs font-medium text-slate-400">Top</span>
+                <div className="flex min-h-[42px] items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 md:min-h-[34px] dark:border-slate-700 dark:bg-slate-950">
+                  <span className="mr-1 text-xs font-medium text-slate-600 dark:text-slate-400">Top</span>
                   <NumericDraftInput
                     value={activeCourse.manualPercentile}
                     min={0.01}
@@ -599,7 +602,7 @@ export function CourseInputPanel({
                     }
                     className="font-mono-num w-14 bg-transparent text-right text-base font-bold text-slate-900 outline-none sm:w-12 sm:text-xs dark:text-white"
                   />
-                  <span className="ml-0.5 text-xs font-semibold text-slate-400">%</span>
+                  <span className="ml-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">%</span>
                 </div>
               </div>
 
@@ -613,7 +616,7 @@ export function CourseInputPanel({
                       onUpdateCourse({ ...activeCourse, manualPercentile: midpoint });
                     }
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 md:min-h-[34px] md:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                 >
                   <option value="" disabled>
                     Jump to Rubric Band…

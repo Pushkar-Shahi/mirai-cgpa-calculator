@@ -15,7 +15,7 @@ interface WhatIfSimulatorProps {
 function DeltaPill({ delta }: { delta: number }) {
   if (Math.abs(delta) < 0.005) {
     return (
-      <span className="font-mono-num rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+      <span className="font-mono-num rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
         0.00 Δ
       </span>
     );
@@ -25,8 +25,8 @@ function DeltaPill({ delta }: { delta: number }) {
     <span
       className={`font-mono-num rounded-full px-2 py-0.5 text-[11px] font-bold ${
         positive
-          ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
-          : 'bg-rose-500/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300'
+          ? 'bg-emerald-500/15 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300'
+          : 'bg-rose-500/15 text-rose-800 dark:bg-rose-400/15 dark:text-rose-300'
       }`}
     >
       {positive ? '+' : ''}
@@ -47,15 +47,15 @@ export function WhatIfSimulator({
   return (
     <section
       aria-label="What-If Final Exam Scenario Simulator"
-      className="rounded-2xl border border-indigo-200/80 bg-white p-5 shadow-xs dark:border-indigo-500/25 dark:bg-[#0f172a]"
+      className="rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-xs sm:p-5 dark:border-indigo-500/25 dark:bg-[#0f172a]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-indigo-700 uppercase dark:text-indigo-300">
-            <Sparkles className="h-4 w-4" />
+          <div className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-indigo-800 uppercase dark:text-indigo-300">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
             &ldquo;What-If&rdquo; Final Exam Simulator
           </div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
             Preview hypothetical Final Exam scores (0–100%) without changing your saved entries
           </p>
         </div>
@@ -65,40 +65,44 @@ export function WhatIfSimulator({
             type="button"
             onClick={onResetSimulator}
             disabled={!hasOverrides}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-[34px] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
           </button>
           <button
             type="button"
             onClick={onApplySimulation}
             disabled={!hasOverrides}
-            className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-indigo-700 disabled:opacity-40"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-[34px]"
           >
-            <Check className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Apply to Scores
           </button>
         </div>
       </div>
 
       {/* Simulated Portfolio Impact Summary */}
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="mt-4 grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:gap-3">
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              Simulated Mirai CGPA
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Sim. Mirai CGPA
             </span>
             <DeltaPill delta={miraiDelta} />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono-num text-sm font-medium text-slate-400 line-through">
-              {formatFixed2(baseline.miraiTrackCgpa)}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+            {hasOverrides && (
+              <>
+                <span className="font-mono-num text-sm font-medium text-slate-500 line-through dark:text-slate-400">
+                  {formatFixed2(baseline.miraiTrackCgpa)}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+              </>
+            )}
             <span
               data-testid="sim-mirai-cgpa"
-              className="font-mono-num text-xl font-extrabold text-teal-700 dark:text-teal-300"
+              className="font-mono-num text-xl font-extrabold text-teal-800 dark:text-teal-300"
             >
               {formatFixed2(simulated.miraiTrackCgpa)}
             </span>
@@ -107,16 +111,20 @@ export function WhatIfSimulator({
 
         <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3 dark:border-indigo-500/20 dark:bg-indigo-500/10">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
-              Simulated Final CGPA
+            <span className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+              Sim. Final CGPA
             </span>
             <DeltaPill delta={finalDelta} />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono-num text-sm font-medium text-slate-400 line-through">
-              {formatFixed2(baseline.finalCgpa)}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+            {hasOverrides && (
+              <>
+                <span className="font-mono-num text-sm font-medium text-slate-500 line-through dark:text-slate-400">
+                  {formatFixed2(baseline.finalCgpa)}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+              </>
+            )}
             <span
               data-testid="sim-final-cgpa"
               className="font-mono-num text-xl font-extrabold text-slate-900 dark:text-white"
@@ -215,7 +223,7 @@ export function WhatIfSimulator({
                 </div>
 
                 {/* Actionable Target Pills */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     {sim.minFinalToPassPercent !== null && sim.simulatedTotalScore < 40 && (
                       <button
@@ -223,9 +231,9 @@ export function WhatIfSimulator({
                         onClick={() =>
                           onChangeOverride(sim.courseId, sim.minFinalToPassPercent!)
                         }
-                        className="inline-flex items-center gap-1 rounded-md bg-rose-500/10 px-2 py-0.5 font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-500/25 md:min-h-[28px] md:py-0.5 md:text-[11px] dark:text-rose-200"
                       >
-                        <Target className="h-3 w-3" />
+                        <Target className="h-3.5 w-3.5 md:h-3 md:w-3" aria-hidden="true" />
                         Jump to Pass (≥40%): {sim.minFinalToPassPercent}%
                       </button>
                     )}
@@ -238,16 +246,16 @@ export function WhatIfSimulator({
                             sim.nextTierTarget!.requiredFinalPercent!
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-500/25 md:min-h-[28px] md:py-0.5 md:text-[11px] dark:text-indigo-200"
                       >
-                        <Target className="h-3 w-3" />
+                        <Target className="h-3.5 w-3.5 md:h-3 md:w-3" aria-hidden="true" />
                         Target {sim.nextTierTarget.grade} ({sim.nextTierTarget.cgpa.toFixed(1)}):{' '}
                         {sim.nextTierTarget.requiredFinalPercent}% Final
                       </button>
                     )}
                   </div>
                   {changed && (
-                    <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
+                    <span className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
                       Modified from {sim.currentFinalPercent.toFixed(1)}%
                     </span>
                   )}
