@@ -223,13 +223,58 @@ export function generateGradedCsvExport(rows: GradedCsvRow[]): string {
 }
 
 export function createSampleClassCsvText(courseName = 'Mirai Course'): string {
-  const scores = [
-    94.5, 92.0, 90.5, 89.0, 87.5, 86.0, 84.5, 83.0, 81.5, 80.0,
-    78.5, 77.0, 75.5, 74.0, 72.5, 71.0, 69.5, 68.0, 66.5, 65.0,
-    63.5, 62.0, 60.5, 59.0, 57.5, 56.0, 54.0, 52.0, 50.0, 47.5,
-    45.0, 42.0, 38.5, 34.0,
-  ];
-  const prefix = courseName.split(/\s+/)[0] || 'Batch';
+  const lower = courseName.toLowerCase();
+  const isDsa = /\bdsa\b|algorithm|data\s*struct/.test(lower);
+  const isWeb = /\bweb\b|frontend|backend|full\s*stack/.test(lower);
+
+  const scores = isDsa
+    ? [
+        91.5, 89.0, 86.5, 84.0, 81.5, 79.5, 77.5, 74.5, 72.5, 70.5,
+        68.5, 66.5, 64.5, 62.5, 60.5, 58.5, 56.5, 54.5, 52.5, 50.5,
+        48.5, 46.5, 44.5, 42.5, 40.5, 39.0, 37.0, 35.0, 33.0, 31.0,
+        28.5, 25.0,
+      ]
+    : isWeb
+      ? [
+          94.0, 91.0, 87.0, 85.5, 84.0, 82.5, 81.0, 79.5, 78.0, 76.5,
+          75.0, 73.5, 72.0, 70.5, 69.0, 67.5, 66.0, 64.5, 63.0, 61.5,
+          60.0, 58.5, 57.0, 55.5, 54.0, 52.5, 51.0, 49.5, 48.0, 46.5,
+          44.5, 42.5, 40.5, 38.0, 35.0, 31.0,
+        ]
+      : [
+          93.0, 90.0, 87.5, 85.0, 82.5, 80.0, 77.5, 75.0, 73.0, 71.0,
+          69.0, 67.0, 65.0, 63.0, 61.0, 59.0, 57.0, 55.0, 53.0, 51.0,
+          49.0, 47.0, 45.0, 43.0, 41.0, 39.0, 36.5, 34.0, 31.5, 28.0,
+        ];
+
+  const prefix = isDsa ? 'DSA' : isWeb ? 'WEB' : courseName.split(/\s+/)[0] || 'Course';
   const rows = scores.map((s, i) => `${prefix} Student ${String(i + 1).padStart(2, '0')},${s.toFixed(1)}`);
   return ['Student,Marks', ...rows].join('\n');
+}
+
+/**
+ * Parses and auto-detects columns from CSV/TSV text in one step.
+ * Returns null if no numeric marks column can be built reliably.
+ */
+export function tryAutoBuildCourseCsv(
+  rawText: string,
+  fileName = 'class-marks.csv'
+): ClassCsvData | null {
+  const grid = parseRawCsvGrid(rawText);
+  if (!grid) return null;
+  return buildClassCsvData(grid, {
+    fileName,
+    scoreCol: grid.detectedScoreCol,
+    labelCol: grid.detectedLabelCol,
+    maxMarks: grid.suggestedMaxMarks,
+  });
+}
+
+export function buildSampleCourseCsv(
+  courseName: string,
+  fileName?: string
+): ClassCsvData | undefined {
+  const resolvedName =
+    fileName ?? `${courseName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-sample.csv`;
+  return tryAutoBuildCourseCsv(createSampleClassCsvText(courseName), resolvedName) ?? undefined;
 }

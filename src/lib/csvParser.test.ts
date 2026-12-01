@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildClassCsvData,
+  buildSampleCourseCsv,
   createSampleClassCsvText,
   generateGradedCsvExport,
   parseRawCsvGrid,
+  tryAutoBuildCourseCsv,
 } from './csvParser';
 import { evaluateClassCsvDistribution } from './cgpaEngine';
 
@@ -63,8 +65,31 @@ describe('csvParser', () => {
     expect(csv?.entries.map((e) => e.score)).toEqual([90, 50]);
   });
 
-  it('generates clean graded CSV export from 34-student sample', () => {
-    const sample = createSampleClassCsvText('Web Dev');
+  it('generates distinct sample CSV cohorts for Web Development and DSA', () => {
+    const webCsv = buildSampleCourseCsv('Web Development');
+    const dsaCsv = buildSampleCourseCsv('Data Structures & Algorithms (DSA)');
+
+    expect(webCsv).toBeDefined();
+    expect(dsaCsv).toBeDefined();
+    expect(webCsv!.entries).toHaveLength(36);
+    expect(dsaCsv!.entries).toHaveLength(32);
+    expect(webCsv!.entries[0].label).toMatch(/^WEB Student/);
+    expect(dsaCsv!.entries[0].label).toMatch(/^DSA Student/);
+    expect(webCsv!.entries[0].score).not.toBe(dsaCsv!.entries[0].score);
+  });
+
+  it('auto-builds valid CSV data in one call and rejects empty/unparseable text', () => {
+    const quick = tryAutoBuildCourseCsv('Student,Marks\nNeha,92\nRohan,84\nSara,77', 'quick.csv');
+    expect(quick).not.toBeNull();
+    expect(quick!.fileName).toBe('quick.csv');
+    expect(quick!.entries.map((e) => e.score)).toEqual([92, 84, 77]);
+
+    expect(tryAutoBuildCourseCsv('')).toBeNull();
+    expect(tryAutoBuildCourseCsv('Name\nAlice\nBob')).toBeNull();
+  });
+
+  it('generates clean graded CSV export from Web Dev sample cohort', () => {
+    const sample = createSampleClassCsvText('Web Development');
     const grid = parseRawCsvGrid(sample)!;
     const csv = buildClassCsvData(grid, {
       fileName: 'sample.csv',
@@ -76,8 +101,8 @@ describe('csvParser', () => {
     const exported = generateGradedCsvExport(evalResult.leaderboard);
     const lines = exported.split('\n');
     expect(lines[0]).toBe('Rank,Student,Score_Percent,Top_Percentile,Grade,CGPA,Status');
-    expect(lines.length).toBe(35); // header + 34 students
-    expect(lines[1]).toContain('1,Web Student 01,94.50,2.94,A+,10.0');
-    expect(lines[34]).toContain('34,Web Student 34,34.00,100.00,F,4.0,Fail Override (<40%)');
+    expect(lines.length).toBe(37); // header + 36 Web Dev students
+    expect(lines[1]).toContain('1,WEB Student 01,94.00,2.78,A+,10.0');
+    expect(lines[36]).toContain('36,WEB Student 36,31.00,100.00,F,4.0,Fail Override (<40%)');
   });
 });

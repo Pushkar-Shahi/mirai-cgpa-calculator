@@ -76,7 +76,7 @@ export function HeaderBar({
               </span>
             </div>
             <p className="hidden text-xs text-slate-600 sm:block dark:text-slate-300">
-              Multi-track grade rubric, attendance rules &amp; What-If exam simulator
+              Per-course class CSV percentile grading, attendance rules &amp; What-If simulator
             </p>
           </div>
         </div>

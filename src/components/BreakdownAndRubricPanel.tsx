@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { BookMarked, Download, Search, Table2, Upload, Users } from 'lucide-react';
 import {
   ATTENDANCE_TIERS,
-  CLASS_SIZE,
   evaluateClassCsvDistribution,
   getBandRanks,
   MIRAI_RUBRIC,
@@ -45,8 +44,6 @@ export function BreakdownAndRubricPanel({
   const activeCourse: EvaluatedCourse | undefined =
     portfolio.evaluatedCourses.find((c) => c.courseId === selectedCourseId) ??
     portfolio.evaluatedCourses[0];
-
-  const activeClassSize = activeCourse?.classSize ?? CLASS_SIZE;
 
   const csvEvaluation = useMemo(() => {
     if (!activeRawCourse?.classCsv?.entries.length || !activeCourse) return null;
@@ -125,7 +122,10 @@ export function BreakdownAndRubricPanel({
         </div>
 
         <span className="font-mono-num text-xs font-semibold text-slate-600 dark:text-slate-300">
-          Mirai Track: {formatFixed2(portfolio.miraiTrackCgpa)} CGPA
+          Mirai Track:{' '}
+          {portfolio.miraiTrackCgpa !== null
+            ? `${formatFixed2(portfolio.miraiTrackCgpa)} CGPA${portfolio.allCoursesReady ? '' : ' (Prov.)'}`
+            : 'Upload CSVs'}
         </span>
       </div>
 
@@ -160,10 +160,10 @@ export function BreakdownAndRubricPanel({
                           course.grade
                         )}`}
                       >
-                        {course.grade}
+                        {course.grade ?? 'CSV?'}
                       </span>
                       <span className="font-mono-num text-sm font-extrabold text-slate-900 dark:text-white">
-                        {course.cgpa.toFixed(1)}
+                        {course.cgpa !== null ? course.cgpa.toFixed(1) : '—'}
                       </span>
                     </div>
                   </div>
@@ -182,9 +182,11 @@ export function BreakdownAndRubricPanel({
                         Class Rank
                       </span>
                       <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
-                        {course.isFailOverride
-                          ? '<40%'
-                          : `${course.classRank} of ${course.classSize}`}
+                        {!course.hasCsv
+                          ? 'Upload CSV'
+                          : course.isFailOverride
+                            ? '<40%'
+                            : `${course.classRank} of ${course.classSize}`}
                       </span>
                     </div>
                     <div className="text-right">
@@ -192,7 +194,7 @@ export function BreakdownAndRubricPanel({
                         Quality Pts
                       </span>
                       <span className="font-mono-num font-bold text-teal-800 dark:text-teal-300">
-                        {course.qualityPoints.toFixed(2)}
+                        {course.qualityPoints !== null ? course.qualityPoints.toFixed(2) : '—'}
                       </span>
                     </div>
                   </div>
@@ -202,11 +204,12 @@ export function BreakdownAndRubricPanel({
 
             <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-900">
               <span className="text-slate-700 dark:text-slate-200">
-                Total ({portfolio.totalCredits.toFixed(1)} cr)
+                Total ({portfolio.gradedCredits.toFixed(1)}/{portfolio.totalCredits.toFixed(1)} cr)
               </span>
               <span className="font-mono-num text-teal-800 dark:text-teal-300">
-                {portfolio.totalQualityPoints.toFixed(2)} QP →{' '}
-                {formatFixed2(portfolio.miraiTrackCgpa)} CGPA
+                {portfolio.miraiTrackCgpa !== null
+                  ? `${portfolio.totalQualityPoints.toFixed(2)} QP → ${formatFixed2(portfolio.miraiTrackCgpa)} CGPA`
+                  : 'Upload Course CSVs'}
               </span>
             </div>
           </div>
@@ -219,7 +222,7 @@ export function BreakdownAndRubricPanel({
                   <th className="pb-2.5">Course</th>
                   <th className="pb-2.5 text-right">Credits</th>
                   <th className="pb-2.5 text-right">Score</th>
-                  <th className="pb-2.5 text-right">Rank</th>
+                  <th className="pb-2.5 text-right">CSV Rank</th>
                   <th className="pb-2.5 text-center">Grade</th>
                   <th className="pb-2.5 text-right">CGPA</th>
                   <th className="pb-2.5 text-right">QP</th>
@@ -228,12 +231,6 @@ export function BreakdownAndRubricPanel({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {portfolio.evaluatedCourses.map((course) => {
                   const isSelected = course.courseId === selectedCourseId;
-                  const modeTag =
-                    course.gradingMode === 'csv'
-                      ? 'CSV'
-                      : course.gradingMode === 'cohort'
-                        ? 'Est'
-                        : 'Man';
                   return (
                     <tr
                       key={course.courseId}
@@ -257,19 +254,18 @@ export function BreakdownAndRubricPanel({
                         {course.totalScorePercent.toFixed(1)}%
                       </td>
                       <td className="font-mono-num py-2.5 text-right text-slate-600 dark:text-slate-300">
-                        {course.isFailOverride ? (
+                        {!course.hasCsv ? (
+                          <span className="font-sans text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            No CSV
+                          </span>
+                        ) : course.isFailOverride ? (
                           <span className="font-semibold text-rose-700 dark:text-rose-300">
                             &lt;40%
                           </span>
                         ) : (
-                          <>
-                            <span title={`Top ${course.topPercentile.toFixed(1)}%`}>
-                              {course.classRank}/{course.classSize}
-                            </span>
-                            <span className="block text-[11px] text-slate-500 xl:ml-1 xl:inline dark:text-slate-400">
-                              ({modeTag})
-                            </span>
-                          </>
+                          <span title={`Top ${course.topPercentile?.toFixed(1)}%`}>
+                            {course.classRank}/{course.classSize}
+                          </span>
                         )}
                       </td>
                       <td className="py-2.5 text-center">
@@ -278,14 +274,14 @@ export function BreakdownAndRubricPanel({
                             course.grade
                           )}`}
                         >
-                          {course.grade}
+                          {course.grade ?? 'CSV?'}
                         </span>
                       </td>
                       <td className="font-mono-num py-2.5 text-right font-bold text-slate-900 dark:text-white">
-                        {course.cgpa.toFixed(1)}
+                        {course.cgpa !== null ? course.cgpa.toFixed(1) : '—'}
                       </td>
                       <td className="font-mono-num py-2.5 text-right font-semibold text-teal-800 dark:text-teal-300">
-                        {course.qualityPoints.toFixed(2)}
+                        {course.qualityPoints !== null ? course.qualityPoints.toFixed(2) : '—'}
                       </td>
                     </tr>
                   );
@@ -295,17 +291,20 @@ export function BreakdownAndRubricPanel({
                 <tr className="border-t-2 border-slate-200 bg-slate-50/80 font-bold dark:border-slate-700 dark:bg-slate-900/70">
                   <td className="py-2.5 pl-1 text-slate-900 dark:text-slate-100">Mirai Total</td>
                   <td className="font-mono-num py-2.5 text-right text-slate-800 dark:text-slate-200">
-                    {portfolio.totalCredits.toFixed(1)}
+                    {portfolio.gradedCredits.toFixed(1)}
                   </td>
                   <td
                     colSpan={3}
                     className="py-2.5 text-right text-[11px] font-medium text-slate-600 dark:text-slate-300"
                   >
-                    Weighted Avg = {portfolio.totalQualityPoints.toFixed(2)} /{' '}
-                    {portfolio.totalCredits.toFixed(1)}
+                    {portfolio.miraiTrackCgpa !== null
+                      ? `Weighted Avg = ${portfolio.totalQualityPoints.toFixed(2)} / ${portfolio.gradedCredits.toFixed(1)}`
+                      : 'Waiting for Course CSVs'}
                   </td>
                   <td className="font-mono-num py-2.5 text-right text-teal-800 dark:text-teal-300">
-                    {formatFixed2(portfolio.miraiTrackCgpa)}
+                    {portfolio.miraiTrackCgpa !== null
+                      ? formatFixed2(portfolio.miraiTrackCgpa)
+                      : '—'}
                   </td>
                   <td className="font-mono-num py-2.5 text-right text-slate-900 dark:text-white">
                     {portfolio.totalQualityPoints.toFixed(2)}
@@ -498,9 +497,13 @@ export function BreakdownAndRubricPanel({
                 <thead className="bg-[#0f1e36] text-white">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Percentile Range</th>
-                    <th className="px-3 py-2 font-semibold">Ranks (of {activeClassSize})</th>
                     {csvEvaluation && (
-                      <th className="px-3 py-2 text-right font-semibold">Cutoff</th>
+                      <>
+                        <th className="px-3 py-2 font-semibold">
+                          Ranks (of {csvEvaluation.classSize})
+                        </th>
+                        <th className="px-3 py-2 text-right font-semibold">Cutoff</th>
+                      </>
                     )}
                     <th className="px-3 py-2 text-center font-semibold">Grade</th>
                     <th className="px-3 py-2 text-right font-semibold">CGPA</th>
@@ -509,8 +512,13 @@ export function BreakdownAndRubricPanel({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {MIRAI_RUBRIC.map((band) => {
                     const isActive =
-                      activeCourse && !activeCourse.isFailOverride && activeCourse.grade === band.grade;
-                    const { first, last } = getBandRanks(band, activeClassSize);
+                      activeCourse &&
+                      activeCourse.hasCsv &&
+                      !activeCourse.isFailOverride &&
+                      activeCourse.grade === band.grade;
+                    const rankSpan = csvEvaluation
+                      ? getBandRanks(band, csvEvaluation.classSize)
+                      : null;
                     const cutoffRow = csvEvaluation?.cutoffs.find((c) => c.grade === band.grade);
                     return (
                       <tr
@@ -524,24 +532,26 @@ export function BreakdownAndRubricPanel({
                         <td className="px-3 py-2 text-slate-800 dark:text-slate-200">
                           {band.rangeText}
                         </td>
-                        <td className="font-mono-num px-3 py-2 whitespace-nowrap text-slate-800 dark:text-slate-200">
-                          {last >= first ? (
-                            <>
-                              {first}–{last}
-                              <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                ({last - first + 1})
-                              </span>
-                            </>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        {csvEvaluation && (
-                          <td className="font-mono-num px-3 py-2 text-right text-slate-700 dark:text-slate-200">
-                            {cutoffRow?.minScore !== null && cutoffRow?.minScore !== undefined
-                              ? `≥${cutoffRow.minScore.toFixed(1)}%`
-                              : '—'}
-                          </td>
+                        {csvEvaluation && rankSpan && (
+                          <>
+                            <td className="font-mono-num px-3 py-2 whitespace-nowrap text-slate-800 dark:text-slate-200">
+                              {rankSpan.last >= rankSpan.first ? (
+                                <>
+                                  {rankSpan.first}–{rankSpan.last}
+                                  <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                    ({rankSpan.last - rankSpan.first + 1})
+                                  </span>
+                                </>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="font-mono-num px-3 py-2 text-right text-slate-700 dark:text-slate-200">
+                              {cutoffRow?.minScore !== null && cutoffRow?.minScore !== undefined
+                                ? `≥${cutoffRow.minScore.toFixed(1)}%`
+                                : '—'}
+                            </td>
+                          </>
                         )}
                         <td className="px-3 py-2 text-center">
                           <span
@@ -566,7 +576,7 @@ export function BreakdownAndRubricPanel({
                     }
                   >
                     <td
-                      colSpan={csvEvaluation ? 3 : 2}
+                      colSpan={csvEvaluation ? 3 : 1}
                       className="px-3 py-2 text-rose-800 dark:text-rose-200"
                     >
                       Absolute Score &lt; 40.00% (Failing Override)

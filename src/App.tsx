@@ -7,6 +7,7 @@ import {
 import { ClassCsvModal } from './components/ClassCsvModal';
 import { CourseInputPanel } from './components/CourseInputPanel';
 import { CourseModal } from './components/CourseModal';
+import { CsvHubBanner } from './components/CsvHubBanner';
 import { ExecutiveScorecard } from './components/ExecutiveScorecard';
 import { HeaderBar } from './components/HeaderBar';
 import { WhatIfSimulator } from './components/WhatIfSimulator';
@@ -22,7 +23,7 @@ import {
   saveToLocalStorage,
   type PersistedState,
 } from './lib/storage';
-import type { Course, PrecisionMode } from './types/cgpa';
+import type { ClassCsvData, Course, PrecisionMode } from './types/cgpa';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -197,6 +198,22 @@ export function App() {
     setActivePresetId('custom');
   };
 
+  const handleSaveCourseCsv = (courseId: string, csvData: ClassCsvData) => {
+    markEdited();
+    setCourses((prev) =>
+      prev.map((c) => (c.id === courseId ? { ...c, classCsv: csvData } : c))
+    );
+    setActivePresetId('custom');
+  };
+
+  const handleClearCourseCsv = (courseId: string) => {
+    markEdited();
+    setCourses((prev) =>
+      prev.map((c) => (c.id === courseId ? { ...c, classCsv: undefined } : c))
+    );
+    setActivePresetId('custom');
+  };
+
   const handleSaveCourseModal = (saved: Course) => {
     markEdited();
     if (modalState.open && modalState.mode === 'create') {
@@ -234,6 +251,9 @@ export function App() {
       prev.map((course) => {
         const pct = simOverrides[course.id];
         if (pct === undefined) return course;
+        if (course.scoreMode === 'direct') {
+          return { ...course, directFinalPercent: pct };
+        }
         return {
           ...course,
           components: course.components.map((comp) =>
@@ -332,6 +352,17 @@ export function App() {
           }}
         />
 
+        {/* Per-Course Class CSV Hub (Separate Web Dev, DSA & Custom Course CSVs) */}
+        <CsvHubBanner
+          courses={courses}
+          portfolio={portfolio}
+          selectedCourseId={selectedCourseId}
+          onSelectCourse={setSelectedCourseId}
+          onSaveCourseCsv={handleSaveCourseCsv}
+          onClearCourseCsv={handleClearCourseCsv}
+          onOpenCsvModal={(course) => setCsvModalCourseId(course.id)}
+        />
+
         {/* Responsive Bento Grid: Focused 3-Tab Workspace (< md), Tablet 2-Col Bento (md–lg), Sticky Desktop Split (lg+) */}
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
           <div className={mobileTab === 'courses' ? 'block md:block lg:col-span-7' : 'hidden md:block lg:col-span-7'}>
@@ -405,7 +436,10 @@ export function App() {
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-1.5 text-xs dark:border-slate-800/80">
           <div className="font-mono-num flex items-center gap-2">
             <span className="text-slate-600 dark:text-slate-300">
-              M <strong className="text-teal-700 dark:text-teal-300">{formatFixed2(portfolio.miraiTrackCgpa)}</strong>
+              M{' '}
+              <strong className="text-teal-700 dark:text-teal-300">
+                {portfolio.miraiTrackCgpa !== null ? formatFixed2(portfolio.miraiTrackCgpa) : '—'}
+              </strong>
             </span>
             <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">•</span>
             <span className="text-slate-600 dark:text-slate-300">
@@ -415,9 +449,9 @@ export function App() {
           <div className="font-mono-num flex items-center gap-2">
             <span className="font-semibold text-slate-600 dark:text-slate-300">Final:</span>
             <span className="rounded-md bg-[#0f1e36] px-2 py-0.5 text-xs font-extrabold text-white dark:bg-teal-500/20 dark:text-teal-200">
-              {formatFixed2(portfolio.finalCgpa)}
+              {portfolio.finalCgpa !== null ? formatFixed2(portfolio.finalCgpa) : 'CSV?'}
             </span>
-            {hasSimOverrides && (
+            {hasSimOverrides && simulation.simulated.finalCgpa !== null && (
               <span className="rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[11px] font-bold text-indigo-800 dark:text-indigo-200">
                 Sim {formatFixed2(simulation.simulated.finalCgpa)}
               </span>
@@ -469,11 +503,11 @@ export function App() {
           <ClassCsvModal
             course={target}
             onSaveCsv={(csvData) => {
-              handleUpdateCourse({
-                ...target,
-                gradingMode: 'csv',
-                classCsv: csvData,
-              });
+              handleSaveCourseCsv(target.id, csvData);
+              setCsvModalCourseId(null);
+            }}
+            onClearCsv={() => {
+              handleClearCourseCsv(target.id);
               setCsvModalCourseId(null);
             }}
             onClose={() => setCsvModalCourseId(null)}

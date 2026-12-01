@@ -4,7 +4,10 @@ export function formatFixed2(value: number): string {
   return value.toFixed(2);
 }
 
-export function getGradeBadgeClasses(grade: LetterGrade): string {
+export function getGradeBadgeClasses(grade: LetterGrade | null): string {
+  if (!grade) {
+    return 'bg-amber-500/15 text-amber-800 ring-1 ring-amber-600/30 dark:bg-amber-400/15 dark:text-amber-300 dark:ring-amber-400/35';
+  }
   switch (grade) {
     case 'A+':
     case 'A':

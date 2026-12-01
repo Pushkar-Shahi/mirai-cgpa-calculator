@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mirai-cgpa-studio-cache-v4';
+const CACHE_NAME = 'mirai-cgpa-studio-cache-v5';
 const APP_SHELL = [
   './',
   './index.html',

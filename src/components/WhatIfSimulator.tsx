@@ -12,7 +12,14 @@ interface WhatIfSimulatorProps {
   onApplySimulation: () => void;
 }
 
-function DeltaPill({ delta }: { delta: number }) {
+function DeltaPill({ delta }: { delta: number | null }) {
+  if (delta === null) {
+    return (
+      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+        CSV Needed
+      </span>
+    );
+  }
   if (Math.abs(delta) < 0.005) {
     return (
       <span className="font-mono-num rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -92,7 +99,7 @@ export function WhatIfSimulator({
             <DeltaPill delta={miraiDelta} />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            {hasOverrides && (
+            {hasOverrides && baseline.miraiTrackCgpa !== null && simulated.miraiTrackCgpa !== null && (
               <>
                 <span className="font-mono-num text-sm font-medium text-slate-500 line-through dark:text-slate-400">
                   {formatFixed2(baseline.miraiTrackCgpa)}
@@ -104,7 +111,7 @@ export function WhatIfSimulator({
               data-testid="sim-mirai-cgpa"
               className="font-mono-num text-xl font-extrabold text-teal-800 dark:text-teal-300"
             >
-              {formatFixed2(simulated.miraiTrackCgpa)}
+              {simulated.miraiTrackCgpa === null ? '—' : formatFixed2(simulated.miraiTrackCgpa)}
             </span>
           </div>
         </div>
@@ -117,7 +124,7 @@ export function WhatIfSimulator({
             <DeltaPill delta={finalDelta} />
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            {hasOverrides && (
+            {hasOverrides && baseline.finalCgpa !== null && simulated.finalCgpa !== null && (
               <>
                 <span className="font-mono-num text-sm font-medium text-slate-500 line-through dark:text-slate-400">
                   {formatFixed2(baseline.finalCgpa)}
@@ -129,13 +136,13 @@ export function WhatIfSimulator({
               data-testid="sim-final-cgpa"
               className="font-mono-num text-xl font-extrabold text-slate-900 dark:text-white"
             >
-              {formatFixed2(simulated.finalCgpa)}
+              {simulated.finalCgpa === null ? '—' : formatFixed2(simulated.finalCgpa)}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Course Final Exam Sliders */}
+      {/* Course Final Exam / Direct Final % Sliders */}
       {courseSimulations.length === 0 ? (
         <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
           None of your current courses mark a component as &ldquo;Final Exam&rdquo;. Edit a course
@@ -146,6 +153,7 @@ export function WhatIfSimulator({
           {courseSimulations.map((sim) => {
             const changed =
               Math.abs(sim.simulatedFinalPercent - sim.currentFinalPercent) >= 0.05;
+            const isDirect = sim.scoreMode === 'direct';
             return (
               <div
                 key={sim.courseId}
@@ -157,8 +165,8 @@ export function WhatIfSimulator({
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
                         {sim.courseName}
                       </span>
-                      <span className="font-mono-num text-[11px] text-slate-400">
-                        (Final Weight: {sim.finalExamMaxWeight} mks)
+                      <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                        {isDirect ? '(Direct Final %)' : `(Final Weight: ${sim.finalExamMaxWeight} mks)`}
                       </span>
                     </div>
                   </div>
@@ -172,7 +180,7 @@ export function WhatIfSimulator({
                         sim.currentGrade
                       )}`}
                     >
-                      {sim.currentGrade}
+                      {sim.currentGrade ?? 'CSV?'}
                     </span>
                     <ArrowRight className="h-3 w-3 text-slate-400" />
                     <span className="font-mono-num font-bold text-slate-900 dark:text-white">
@@ -183,7 +191,9 @@ export function WhatIfSimulator({
                         sim.simulatedGrade
                       )}`}
                     >
-                      {sim.simulatedGrade} ({sim.simulatedCgpa.toFixed(1)})
+                      {sim.simulatedGrade && sim.simulatedCgpa !== null
+                        ? `${sim.simulatedGrade} (${sim.simulatedCgpa.toFixed(1)})`
+                        : 'Upload CSV'}
                     </span>
                   </div>
                 </div>
@@ -195,7 +205,7 @@ export function WhatIfSimulator({
                     min={0}
                     max={100}
                     step={0.5}
-                    aria-label={`What-If Final Exam score for ${sim.courseName}`}
+                    aria-label={`What-If ${isDirect ? 'Overall Final' : 'Final Exam'} score for ${sim.courseName}`}
                     value={sim.simulatedFinalPercent}
                     onChange={(e) =>
                       onChangeOverride(sim.courseId, clamp(parseFloat(e.target.value), 0, 100))
@@ -210,21 +220,28 @@ export function WhatIfSimulator({
                         max={100}
                         step="1"
                         decimals={1}
-                        ariaLabel={`What-If Final Exam numeric input for ${sim.courseName}`}
+                        ariaLabel={`What-If ${isDirect ? 'Overall Final' : 'Final Exam'} numeric input for ${sim.courseName}`}
                         onChangeValue={(nextPct) => onChangeOverride(sim.courseId, nextPct)}
                         className="font-mono-num w-14 bg-transparent text-right text-base font-bold text-slate-900 outline-none sm:w-12 sm:text-xs dark:text-white"
                       />
                       <span className="ml-0.5 text-xs font-semibold text-slate-400 sm:text-[11px]">%</span>
                     </div>
-                    <span className="font-mono-num min-w-[68px] text-right text-xs font-semibold text-slate-500 sm:text-[11px] dark:text-slate-400">
-                      = {sim.simulatedFinalMarks}/{sim.finalExamMaxWeight}
-                    </span>
+                    {!isDirect && (
+                      <span className="font-mono-num min-w-[68px] text-right text-xs font-semibold text-slate-500 sm:text-[11px] dark:text-slate-400">
+                        = {sim.simulatedFinalMarks}/{sim.finalExamMaxWeight}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Actionable Target Pills */}
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
+                    {!sim.hasCsv && (
+                      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                        Upload {sim.code} CSV to calculate simulated rank &amp; grade targets
+                      </span>
+                    )}
                     {sim.minFinalToPassPercent !== null && sim.simulatedTotalScore < 40 && (
                       <button
                         type="button"
@@ -250,7 +267,7 @@ export function WhatIfSimulator({
                       >
                         <Target className="h-3.5 w-3.5 md:h-3 md:w-3" aria-hidden="true" />
                         Target {sim.nextTierTarget.grade} (rank ≤ {sim.nextTierTarget.maxRank}):{' '}
-                        {sim.nextTierTarget.requiredFinalPercent}% Final
+                        {sim.nextTierTarget.requiredFinalPercent}% {isDirect ? 'Course' : 'Final'}
                       </button>
                     )}
                   </div>

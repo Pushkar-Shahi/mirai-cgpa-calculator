@@ -1,5 +1,5 @@
 export type PrecisionMode = 'truncate' | 'round';
-export type GradingMode = 'csv' | 'cohort' | 'manual';
+export type CourseScoreMode = 'components' | 'direct';
 
 export type LetterGrade =
   | 'A+'
@@ -95,10 +95,8 @@ export interface Course {
   code: string;
   name: string;
   credits: number;
-  gradingMode: GradingMode;
-  cohortMean: number;
-  cohortStdDev: number;
-  manualRank: number;
+  scoreMode: CourseScoreMode;
+  directFinalPercent: number;
   classCsv?: ClassCsvData;
   components: AssessmentComponent[];
 }
@@ -120,16 +118,17 @@ export interface EvaluatedCourse {
   code: string;
   name: string;
   credits: number;
-  gradingMode: GradingMode;
+  scoreMode: CourseScoreMode;
+  hasCsv: boolean;
   totalEarnedMarks: number;
   totalMaxWeight: number;
   totalScorePercent: number;
-  classRank: number;
-  classSize: number;
-  topPercentile: number;
-  grade: LetterGrade;
-  cgpa: number;
-  qualityPoints: number;
+  classRank: number | null;
+  classSize: number | null;
+  topPercentile: number | null;
+  grade: LetterGrade | null;
+  cgpa: number | null;
+  qualityPoints: number | null;
   isFailOverride: boolean;
   rubricLabel: string;
   components: EvaluatedComponent[];
@@ -150,16 +149,21 @@ export interface AcademicStanding {
 
 export interface PortfolioEvaluation {
   evaluatedCourses: EvaluatedCourse[];
+  gradedCourseCount: number;
+  pendingCourseCount: number;
+  missingCsvCourseNames: string[];
+  allCoursesReady: boolean;
   totalCredits: number;
+  gradedCredits: number;
   totalQualityPoints: number;
-  miraiTrackCgpaRaw: number;
-  miraiTrackCgpa: number;
+  miraiTrackCgpaRaw: number | null;
+  miraiTrackCgpa: number | null;
   universityTrackCgpa: number;
-  miraiContribution: number;
+  miraiContribution: number | null;
   universityContribution: number;
-  finalCgpaRaw: number;
-  finalCgpa: number;
-  academicStanding: AcademicStanding;
+  finalCgpaRaw: number | null;
+  finalCgpa: number | null;
+  academicStanding: AcademicStanding | null;
 }
 
 export interface WhatIfCourseSimulation {
@@ -167,18 +171,20 @@ export interface WhatIfCourseSimulation {
   courseName: string;
   code: string;
   credits: number;
+  scoreMode: CourseScoreMode;
+  hasCsv: boolean;
   finalExamMaxWeight: number;
   currentFinalPercent: number;
   simulatedFinalPercent: number;
   simulatedFinalMarks: number;
   currentTotalScore: number;
   simulatedTotalScore: number;
-  currentGrade: LetterGrade;
-  simulatedGrade: LetterGrade;
-  currentCgpa: number;
-  simulatedCgpa: number;
+  currentGrade: LetterGrade | null;
+  simulatedGrade: LetterGrade | null;
+  currentCgpa: number | null;
+  simulatedCgpa: number | null;
   scoreDelta: number;
-  cgpaDelta: number;
+  cgpaDelta: number | null;
   minFinalToPassPercent: number | null;
   nextTierTarget: {
     grade: Exclude<LetterGrade, 'F'>;
@@ -191,7 +197,7 @@ export interface WhatIfCourseSimulation {
 export interface WhatIfPortfolioResult {
   baseline: PortfolioEvaluation;
   simulated: PortfolioEvaluation;
-  miraiDelta: number;
-  finalDelta: number;
+  miraiDelta: number | null;
+  finalDelta: number | null;
   courseSimulations: WhatIfCourseSimulation[];
 }

@@ -22,10 +22,8 @@ function createEmptyCourse(): Course {
     code: 'CS-201',
     name: 'New Mirai Course',
     credits: 1.0,
-    gradingMode: 'cohort',
-    cohortMean: 68,
-    cohortStdDev: 12,
-    manualRank: 7,
+    scoreMode: 'components',
+    directFinalPercent: 76,
     components: [
       {
         id: makeUid('att'),

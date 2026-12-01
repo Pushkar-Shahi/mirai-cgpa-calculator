@@ -20,7 +20,6 @@ export const MIRAI_TRACK_WEIGHT = 0.6;
 export const UNIVERSITY_TRACK_WEIGHT = 0.4;
 export const FAIL_SCORE_THRESHOLD = 40;
 export const FAIL_CGPA = 4.0;
-export const CLASS_SIZE = 34;
 
 /**
  * Official Mirai CGPA Percentile Rubric (Slide 15).
@@ -175,54 +174,14 @@ export function calculateAttendanceMarks(
   };
 }
 
-/** Error function approximation (Abramowitz & Stegun 7.1.26). */
-function erf(x: number): number {
-  const sign = x >= 0 ? 1 : -1;
-  const absX = Math.abs(x);
-  const a1 = 0.254829592;
-  const a2 = -0.284496736;
-  const a3 = 1.421413741;
-  const a4 = -1.453152027;
-  const a5 = 1.061405429;
-  const p = 0.3275911;
-  const t = 1 / (1 + p * absX);
-  const poly = ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t;
-  const y = 1 - poly * Math.exp(-absX * absX);
-  return sign * y;
-}
-
-export function normalCdf(z: number): number {
-  return 0.5 * (1 + erf(z / Math.SQRT2));
-}
-
-/**
- * Estimates cohort top percentile (0.01 = very top, 100 = bottom) from
- * course score using a Normal cohort distribution (mean, stdDev).
- */
-export function estimateTopPercentile(
-  scorePercent: number,
-  cohortMean: number,
-  cohortStdDev: number
-): number {
-  const score = clamp(scorePercent, 0, 100);
-  if (cohortStdDev <= 0) {
-    return score >= cohortMean ? 5 : 95;
-  }
-  const z = (score - cohortMean) / cohortStdDev;
-  const topPct = (1 - normalCdf(z)) * 100;
-  return clamp(Math.round(topPct * 100) / 100, 0.01, 100);
-}
-
-/** Estimated class rank (1 = topper): rank k covers the k-th 1/classSize slice of the curve. */
-export function estimateRank(topPercentile: number, classSize = CLASS_SIZE): number {
-  return clamp(Math.ceil((topPercentile / 100) * classSize), 1, classSize);
-}
-
-/** Ranks that fall inside a rubric band. A rank qualifies when rank / classSize is within the band. */
+/** Ranks that fall inside a rubric band for a specific uploaded CSV cohort size. */
 export function getBandRanks(
   band: RubricBand,
-  classSize = CLASS_SIZE
+  classSize: number
 ): { first: number; last: number } {
+  if (classSize <= 0) {
+    return { first: 1, last: 0 };
+  }
   return {
     first: Math.floor((band.minPercentile * classSize) / 100) + 1,
     last: Math.floor((band.maxPercentile * classSize) / 100),
@@ -399,22 +358,55 @@ export function evaluateCourse(course: Course): EvaluatedCourse {
   const totalEarnedMarks = evaluatedComponents.reduce((sum, c) => sum + c.earnedMarks, 0);
   const totalMaxWeight = evaluatedComponents.reduce((sum, c) => sum + c.maxWeight, 0);
 
-  const rawPercent = totalMaxWeight > 0 ? (totalEarnedMarks / totalMaxWeight) * 100 : 0;
+  const componentPercent = totalMaxWeight > 0 ? (totalEarnedMarks / totalMaxWeight) * 100 : 0;
+  const rawPercent =
+    course.scoreMode === 'direct' ? course.directFinalPercent : componentPercent;
   const totalScorePercent = clamp(Math.round(rawPercent * 10000) / 10000, 0, 100);
+  const roundedScorePercent = Math.round(totalScorePercent * 100) / 100;
 
-  const hasCsv = course.gradingMode === 'csv' && Boolean(course.classCsv?.entries.length);
-  const classSize = hasCsv ? course.classCsv!.entries.length : CLASS_SIZE;
+  const credits = Math.max(0, course.credits);
+  const finalComp = evaluatedComponents.find((c) => c.isFinalExam);
+  const finalExamInfo = finalComp
+    ? {
+        id: finalComp.id,
+        name: finalComp.name,
+        maxWeight: finalComp.maxWeight,
+        currentMarks: finalComp.earnedMarks,
+        currentPercent: Math.round(finalComp.percent * 100) / 100,
+      }
+    : undefined;
 
-  const classRank = hasCsv
-    ? rankScoreInCsv(course.classCsv!, totalScorePercent)
-    : course.gradingMode === 'cohort'
-      ? estimateRank(
-          estimateTopPercentile(totalScorePercent, course.cohortMean, course.cohortStdDev)
-        )
-      : clamp(Math.round(course.manualRank), 1, CLASS_SIZE);
-  const resolvedPercentile = (classRank / classSize) * 100;
+  const csv = course.classCsv;
+  const hasCsv = Boolean(csv && csv.entries.length > 0);
+  if (!hasCsv || !csv) {
+    return {
+      courseId: course.id,
+      code: course.code,
+      name: course.name,
+      credits,
+      scoreMode: course.scoreMode,
+      hasCsv: false,
+      totalEarnedMarks: Math.round(totalEarnedMarks * 100) / 100,
+      totalMaxWeight: Math.round(totalMaxWeight * 100) / 100,
+      totalScorePercent: roundedScorePercent,
+      classRank: null,
+      classSize: null,
+      topPercentile: null,
+      grade: null,
+      cgpa: null,
+      qualityPoints: null,
+      isFailOverride: false,
+      rubricLabel: 'Upload CSV needed',
+      components: evaluatedComponents,
+      finalExamComponent: finalExamInfo,
+    };
+  }
 
+  const classSize = csv.entries.length;
+  const classRank = rankScoreInCsv(csv, totalScorePercent);
+  const topPercentile = (classRank / classSize) * 100;
   const isFailOverride = totalScorePercent < FAIL_SCORE_THRESHOLD;
+
   let grade: LetterGrade;
   let cgpa: number;
   let rubricLabel: string;
@@ -424,44 +416,34 @@ export function evaluateCourse(course: Course): EvaluatedCourse {
     cgpa = FAIL_CGPA;
     rubricLabel = 'Absolute < 40% Override';
   } else {
-    const band = mapPercentileToRubric(resolvedPercentile);
+    const band = mapPercentileToRubric(topPercentile);
     grade = band.grade;
     cgpa = band.cgpa;
     rubricLabel = band.label;
   }
 
-  const credits = Math.max(0, course.credits);
   const qualityPoints = credits * cgpa;
-
-  const finalComp = evaluatedComponents.find((c) => c.isFinalExam);
 
   return {
     courseId: course.id,
     code: course.code,
     name: course.name,
     credits,
-    gradingMode: course.gradingMode,
+    scoreMode: course.scoreMode,
+    hasCsv: true,
     totalEarnedMarks: Math.round(totalEarnedMarks * 100) / 100,
     totalMaxWeight: Math.round(totalMaxWeight * 100) / 100,
-    totalScorePercent: Math.round(totalScorePercent * 100) / 100,
+    totalScorePercent: roundedScorePercent,
     classRank,
     classSize,
-    topPercentile: resolvedPercentile,
+    topPercentile,
     grade,
     cgpa,
     qualityPoints: Math.round(qualityPoints * 10000) / 10000,
     isFailOverride,
     rubricLabel,
     components: evaluatedComponents,
-    finalExamComponent: finalComp
-      ? {
-          id: finalComp.id,
-          name: finalComp.name,
-          maxWeight: finalComp.maxWeight,
-          currentMarks: finalComp.earnedMarks,
-          currentPercent: Math.round(finalComp.percent * 100) / 100,
-        }
-      : undefined,
+    finalExamComponent: finalExamInfo,
   };
 }
 
@@ -490,21 +472,53 @@ export function calculatePortfolio(
   precisionMode: PrecisionMode = 'truncate'
 ): PortfolioEvaluation {
   const evaluatedCourses = courses.map(evaluateCourse);
+  const gradedCourses = evaluatedCourses.filter(
+    (c) => c.hasCsv && c.cgpa !== null && c.qualityPoints !== null
+  );
+  const pendingCourses = evaluatedCourses.filter((c) => !c.hasCsv);
+
   const totalCredits = evaluatedCourses.reduce((sum, c) => sum + c.credits, 0);
-  const totalQualityPoints = evaluatedCourses.reduce((sum, c) => sum + c.qualityPoints, 0);
+  const gradedCredits = gradedCourses.reduce((sum, c) => sum + c.credits, 0);
+  const totalQualityPoints = gradedCourses.reduce((sum, c) => sum + (c.qualityPoints ?? 0), 0);
 
-  const miraiTrackCgpaRaw = totalCredits > 0 ? totalQualityPoints / totalCredits : 0;
-  const miraiTrackCgpa = applyPrecision(miraiTrackCgpaRaw, precisionMode);
   const universityTrackCgpa = clamp(Math.round(universityCgpaInput * 100) / 100, 0, 10);
-
-  const miraiContribution = miraiTrackCgpa * MIRAI_TRACK_WEIGHT;
   const universityContribution = universityTrackCgpa * UNIVERSITY_TRACK_WEIGHT;
+
+  if (gradedCourses.length === 0 || gradedCredits <= 0) {
+    return {
+      evaluatedCourses,
+      gradedCourseCount: 0,
+      pendingCourseCount: pendingCourses.length,
+      missingCsvCourseNames: pendingCourses.map((c) => c.name),
+      allCoursesReady: false,
+      totalCredits: Math.round(totalCredits * 100) / 100,
+      gradedCredits: 0,
+      totalQualityPoints: 0,
+      miraiTrackCgpaRaw: null,
+      miraiTrackCgpa: null,
+      universityTrackCgpa,
+      miraiContribution: null,
+      universityContribution,
+      finalCgpaRaw: null,
+      finalCgpa: null,
+      academicStanding: null,
+    };
+  }
+
+  const miraiTrackCgpaRaw = totalQualityPoints / gradedCredits;
+  const miraiTrackCgpa = applyPrecision(miraiTrackCgpaRaw, precisionMode);
+  const miraiContribution = miraiTrackCgpa * MIRAI_TRACK_WEIGHT;
   const finalCgpaRaw = miraiContribution + universityContribution;
   const finalCgpa = applyPrecision(finalCgpaRaw, precisionMode);
 
   return {
     evaluatedCourses,
+    gradedCourseCount: gradedCourses.length,
+    pendingCourseCount: pendingCourses.length,
+    missingCsvCourseNames: pendingCourses.map((c) => c.name),
+    allCoursesReady: evaluatedCourses.length > 0 && pendingCourses.length === 0,
     totalCredits: Math.round(totalCredits * 100) / 100,
+    gradedCredits: Math.round(gradedCredits * 100) / 100,
     totalQualityPoints: Math.round(totalQualityPoints * 100) / 100,
     miraiTrackCgpaRaw,
     miraiTrackCgpa,
@@ -517,8 +531,14 @@ export function calculatePortfolio(
   };
 }
 
-function withFinalExamPercent(course: Course, percent: number): Course {
+function withSimulatedScore(course: Course, percent: number): Course {
   const clampedPct = clamp(percent, 0, 100);
+  if (course.scoreMode === 'direct') {
+    return {
+      ...course,
+      directFinalPercent: clampedPct,
+    };
+  }
   return {
     ...course,
     components: course.components.map((comp) =>
@@ -530,11 +550,11 @@ function withFinalExamPercent(course: Course, percent: number): Course {
 }
 
 /**
- * Lowest Final Exam percentage (0.1 steps) at which `isMet` holds, or null if even 100% falls short.
+ * Lowest simulated percentage (0.1 steps) at which `isMet` holds, or null if even 100% falls short.
  * Searches through evaluateCourse so a target always matches the grade it produces.
- * `isMet` must stay true once true as the Final Exam score rises.
+ * `isMet` must stay true once true as the simulated score rises.
  */
-function minFinalExamPercent(
+function minSimulatedPercent(
   course: Course,
   isMet: (evaluated: EvaluatedCourse) => boolean
 ): number | null {
@@ -542,27 +562,28 @@ function minFinalExamPercent(
   let high = 1001;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (isMet(evaluateCourse(withFinalExamPercent(course, mid / 10)))) high = mid;
+    if (isMet(evaluateCourse(withSimulatedScore(course, mid / 10)))) high = mid;
     else low = mid + 1;
   }
   return low <= 1000 ? low / 10 : null;
 }
 
 /**
- * Runs a non-mutating What-If Final Exam simulation across target courses.
- * finalExamPercentOverrides maps courseId -> hypothetical Final Exam score (0-100%).
+ * Runs a non-mutating What-If simulation across target courses.
+ * Overrides map courseId -> hypothetical Final Exam score (components mode)
+ * or overall course score (direct mode) in [0, 100].
  */
 export function simulateWhatIf(
   courses: Course[],
   universityCgpaInput: number,
-  finalExamPercentOverrides: Record<string, number>,
+  finalPercentOverrides: Record<string, number>,
   precisionMode: PrecisionMode = 'truncate'
 ): WhatIfPortfolioResult {
   const baseline = calculatePortfolio(courses, universityCgpaInput, precisionMode);
 
   const simulatedCourses: Course[] = courses.map((course) => {
-    const overridePct = finalExamPercentOverrides[course.id];
-    return overridePct === undefined ? course : withFinalExamPercent(course, overridePct);
+    const overridePct = finalPercentOverrides[course.id];
+    return overridePct === undefined ? course : withSimulatedScore(course, overridePct);
   });
 
   const simulated = calculatePortfolio(simulatedCourses, universityCgpaInput, precisionMode);
@@ -571,25 +592,36 @@ export function simulateWhatIf(
     .map((course, idx) => {
       const baseEval = baseline.evaluatedCourses[idx];
       const simEval = simulated.evaluatedCourses[idx];
-      if (!baseEval.finalExamComponent || !simEval.finalExamComponent) {
+      const isDirect = course.scoreMode === 'direct';
+
+      if (!isDirect && (!baseEval.finalExamComponent || !simEval.finalExamComponent)) {
         return null;
       }
 
-      const finalMaxWeight = baseEval.finalExamComponent.maxWeight;
-      const minFinalToPassPercent = minFinalExamPercent(course, (e) => !e.isFailOverride);
+      const finalMaxWeight = isDirect ? 100 : baseEval.finalExamComponent!.maxWeight;
+      const currentFinalPercent = isDirect
+        ? baseEval.totalScorePercent
+        : baseEval.finalExamComponent!.currentPercent;
+      const simulatedFinalPercent = isDirect
+        ? simEval.totalScorePercent
+        : simEval.finalExamComponent!.currentPercent;
+      const simulatedFinalMarks = isDirect
+        ? Math.round(simEval.totalScorePercent * 100) / 100
+        : Math.round(simEval.finalExamComponent!.currentMarks * 100) / 100;
+
+      const minFinalToPassPercent = minSimulatedPercent(
+        course,
+        (e) => e.totalScorePercent >= FAIL_SCORE_THRESHOLD
+      );
 
       let nextTierTarget: WhatIfCourseSimulation['nextTierTarget'] = null;
-      const supportsDynamicTarget =
-        course.gradingMode === 'cohort' ||
-        (course.gradingMode === 'csv' && Boolean(course.classCsv?.entries.length));
-      if (supportsDynamicTarget) {
+      if (baseEval.hasCsv && baseEval.classSize && simEval.cgpa !== null && simEval.grade !== null) {
         const currentGradeIdx = MIRAI_RUBRIC.findIndex((b) => b.grade === simEval.grade);
-        const targetBand =
-          simEval.isFailOverride
-            ? MIRAI_RUBRIC[MIRAI_RUBRIC.length - 1]
-            : currentGradeIdx > 0
-              ? MIRAI_RUBRIC[currentGradeIdx - 1]
-              : null;
+        const targetBand = simEval.isFailOverride
+          ? MIRAI_RUBRIC[MIRAI_RUBRIC.length - 1]
+          : currentGradeIdx > 0
+            ? MIRAI_RUBRIC[currentGradeIdx - 1]
+            : null;
 
         if (targetBand) {
           const maxRank = getBandRanks(targetBand, baseEval.classSize).last;
@@ -598,21 +630,31 @@ export function simulateWhatIf(
               grade: targetBand.grade,
               cgpa: targetBand.cgpa,
               maxRank,
-              requiredFinalPercent: minFinalExamPercent(course, (e) => e.cgpa >= targetBand.cgpa),
+              requiredFinalPercent: minSimulatedPercent(
+                course,
+                (e) => e.cgpa !== null && e.cgpa >= targetBand.cgpa
+              ),
             };
           }
         }
       }
+
+      const cgpaDelta =
+        simEval.cgpa !== null && baseEval.cgpa !== null
+          ? Math.round((simEval.cgpa - baseEval.cgpa) * 100) / 100
+          : null;
 
       return {
         courseId: course.id,
         courseName: course.name,
         code: course.code,
         credits: course.credits,
+        scoreMode: course.scoreMode,
+        hasCsv: baseEval.hasCsv,
         finalExamMaxWeight: finalMaxWeight,
-        currentFinalPercent: baseEval.finalExamComponent.currentPercent,
-        simulatedFinalPercent: simEval.finalExamComponent.currentPercent,
-        simulatedFinalMarks: Math.round(simEval.finalExamComponent.currentMarks * 100) / 100,
+        currentFinalPercent,
+        simulatedFinalPercent,
+        simulatedFinalMarks,
         currentTotalScore: baseEval.totalScorePercent,
         simulatedTotalScore: simEval.totalScorePercent,
         currentGrade: baseEval.grade,
@@ -620,7 +662,7 @@ export function simulateWhatIf(
         currentCgpa: baseEval.cgpa,
         simulatedCgpa: simEval.cgpa,
         scoreDelta: Math.round((simEval.totalScorePercent - baseEval.totalScorePercent) * 100) / 100,
-        cgpaDelta: Math.round((simEval.cgpa - baseEval.cgpa) * 100) / 100,
+        cgpaDelta,
         minFinalToPassPercent,
         nextTierTarget,
       };
@@ -630,8 +672,14 @@ export function simulateWhatIf(
   return {
     baseline,
     simulated,
-    miraiDelta: Math.round((simulated.miraiTrackCgpa - baseline.miraiTrackCgpa) * 100) / 100,
-    finalDelta: Math.round((simulated.finalCgpa - baseline.finalCgpa) * 100) / 100,
+    miraiDelta:
+      simulated.miraiTrackCgpa !== null && baseline.miraiTrackCgpa !== null
+        ? Math.round((simulated.miraiTrackCgpa - baseline.miraiTrackCgpa) * 100) / 100
+        : null,
+    finalDelta:
+      simulated.finalCgpa !== null && baseline.finalCgpa !== null
+        ? Math.round((simulated.finalCgpa - baseline.finalCgpa) * 100) / 100
+        : null,
     courseSimulations,
   };
 }

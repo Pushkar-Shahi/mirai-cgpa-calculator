@@ -13,6 +13,7 @@ import { NumericDraftInput } from './NumericDraftInput';
 interface ClassCsvModalProps {
   course: Course;
   onSaveCsv: (csv: ClassCsvData) => void;
+  onClearCsv?: () => void;
   onClose: () => void;
 }
 
@@ -21,7 +22,7 @@ function existingCsvToText(csv: ClassCsvData): string {
   return ['Student,Marks', ...lines].join('\n');
 }
 
-export function ClassCsvModal({ course, onSaveCsv, onClose }: ClassCsvModalProps) {
+export function ClassCsvModal({ course, onSaveCsv, onClearCsv, onClose }: ClassCsvModalProps) {
   const [fileName, setFileName] = useState(
     () => course.classCsv?.fileName ?? `${course.code.toLowerCase()}-marks.csv`
   );
@@ -98,7 +99,7 @@ export function ClassCsvModal({ course, onSaveCsv, onClose }: ClassCsvModalProps
   };
 
   const handleLoadSample = () => {
-    setFileName(`${course.code.toLowerCase()}-sample-34.csv`);
+    setFileName(`${course.code.toLowerCase()}-sample.csv`);
     setRawText(createSampleClassCsvText(course.name));
     setSelfEntryId('');
   };
@@ -190,7 +191,7 @@ export function ClassCsvModal({ course, onSaveCsv, onClose }: ClassCsvModalProps
                 className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 md:min-h-[34px] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-                Load Sample (34)
+                Load Sample {course.code} CSV
               </button>
               <input
                 ref={fileInputRef}
@@ -391,21 +392,34 @@ export function ClassCsvModal({ course, onSaveCsv, onClose }: ClassCsvModalProps
             )
           )}
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:min-h-[36px] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!previewCsv}
-              className="min-h-[44px] rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-[36px]"
-            >
-              Use Class CSV ({previewCsv?.entries.length ?? 0} students)
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div>
+              {course.classCsv && onClearCsv && (
+                <button
+                  type="button"
+                  onClick={onClearCsv}
+                  className="min-h-[44px] rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 md:min-h-[36px] dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                >
+                  Remove Saved CSV
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:min-h-[36px] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!previewCsv}
+                className="min-h-[44px] rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-45 md:min-h-[36px]"
+              >
+                Use {course.code} CSV ({previewCsv?.entries.length ?? 0} students)
+              </button>
+            </div>
           </div>
         </form>
       </div>

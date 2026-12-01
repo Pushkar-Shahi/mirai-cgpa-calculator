@@ -6,7 +6,7 @@ import type {
   Course,
   PrecisionMode,
 } from '../types/cgpa';
-import { clamp, CLASS_SIZE } from './cgpaEngine';
+import { clamp, evaluateComponent } from './cgpaEngine';
 
 export const STORAGE_KEY = 'mirai-cgpa-studio-v1';
 const IDB_NAME = 'mirai-cgpa-studio-db';
@@ -102,25 +102,21 @@ function sanitizeCourse(raw: unknown): Course | null {
 
   if (components.length === 0) return null;
 
-  // Saves made before ranks existed hold a manual "top %" instead.
-  const legacyRank = (finiteOr(obj.manualPercentile, 15) / 100) * CLASS_SIZE;
   const classCsv = sanitizeClassCsv(obj.classCsv);
-  const gradingMode =
-    obj.gradingMode === 'csv'
-      ? 'csv'
-      : obj.gradingMode === 'manual'
-        ? 'manual'
-        : 'cohort';
+  const scoreMode = obj.scoreMode === 'direct' ? 'direct' : 'components';
+
+  const evaluated = components.map(evaluateComponent);
+  const totalEarned = evaluated.reduce((s, c) => s + c.earnedMarks, 0);
+  const totalMax = evaluated.reduce((s, c) => s + c.maxWeight, 0);
+  const componentPct = totalMax > 0 ? clamp(Math.round(((totalEarned / totalMax) * 100) * 100) / 100, 0, 100) : 0;
 
   return {
     id: typeof obj.id === 'string' && obj.id ? obj.id : `course-${Math.random().toString(36).slice(2, 7)}`,
     code: typeof obj.code === 'string' ? obj.code : 'COURSE',
     name: typeof obj.name === 'string' && obj.name ? obj.name : 'Course',
     credits: clamp(finiteOr(obj.credits, 1.0), 0.25, 20),
-    gradingMode,
-    cohortMean: clamp(finiteOr(obj.cohortMean, 68), 20, 95),
-    cohortStdDev: clamp(finiteOr(obj.cohortStdDev, 12), 4, 30),
-    manualRank: clamp(Math.round(finiteOr(obj.manualRank, legacyRank)), 1, CLASS_SIZE),
+    scoreMode,
+    directFinalPercent: clamp(finiteOr(obj.directFinalPercent, componentPct), 0, 100),
     classCsv,
     components,
   };
