@@ -1,48 +1,119 @@
-import { useState } from 'react';
-import { BookMarked, Table2 } from 'lucide-react';
-import { ATTENDANCE_TIERS, CLASS_SIZE, getBandRanks, MIRAI_RUBRIC } from '../lib/cgpaEngine';
+import { useMemo, useState } from 'react';
+import { BookMarked, Download, Search, Table2, Upload, Users } from 'lucide-react';
+import {
+  ATTENDANCE_TIERS,
+  CLASS_SIZE,
+  evaluateClassCsvDistribution,
+  getBandRanks,
+  MIRAI_RUBRIC,
+} from '../lib/cgpaEngine';
+import { generateGradedCsvExport } from '../lib/csvParser';
 import { formatFixed2, getGradeBadgeClasses } from '../lib/gradeStyles';
-import type { EvaluatedCourse, PortfolioEvaluation } from '../types/cgpa';
+import type { Course, EvaluatedCourse, PortfolioEvaluation } from '../types/cgpa';
+
+export type BreakdownPanelTab = 'breakdown' | 'leaderboard' | 'rubric';
 
 interface BreakdownAndRubricPanelProps {
+  courses: Course[];
   portfolio: PortfolioEvaluation;
   selectedCourseId: string;
   onSelectCourse: (courseId: string) => void;
+  onOpenCsvModal: (course: Course) => void;
+  activeTab?: BreakdownPanelTab;
+  onChangeTab?: (tab: BreakdownPanelTab) => void;
 }
 
 export function BreakdownAndRubricPanel({
+  courses,
   portfolio,
   selectedCourseId,
   onSelectCourse,
+  onOpenCsvModal,
+  activeTab,
+  onChangeTab,
 }: BreakdownAndRubricPanelProps) {
-  const [tab, setTab] = useState<'breakdown' | 'rubric'>('breakdown');
+  const [internalTab, setInternalTab] = useState<BreakdownPanelTab>('breakdown');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: BreakdownPanelTab) => {
+    setInternalTab(next);
+    onChangeTab?.(next);
+  };
+
+  const activeRawCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
   const activeCourse: EvaluatedCourse | undefined =
     portfolio.evaluatedCourses.find((c) => c.courseId === selectedCourseId) ??
     portfolio.evaluatedCourses[0];
 
+  const activeClassSize = activeCourse?.classSize ?? CLASS_SIZE;
+
+  const csvEvaluation = useMemo(() => {
+    if (!activeRawCourse?.classCsv?.entries.length || !activeCourse) return null;
+    return evaluateClassCsvDistribution(activeRawCourse.classCsv, activeCourse.totalScorePercent);
+  }, [activeRawCourse, activeCourse]);
+
+  const filteredLeaderboard = useMemo(() => {
+    if (!csvEvaluation) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return csvEvaluation.leaderboard;
+    return csvEvaluation.leaderboard.filter(
+      (r) => r.label.toLowerCase().includes(q) || String(r.rank) === q || r.grade.toLowerCase() === q
+    );
+  }, [csvEvaluation, searchQuery]);
+
+  const handleDownloadGradedCsv = () => {
+    if (!csvEvaluation || !activeRawCourse) return;
+    const content = generateGradedCsvExport(csvEvaluation.leaderboard);
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeRawCourse.code.toLowerCase()}-graded-leaderboard.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section
-      aria-label="Course Breakdown and Rubric Reference"
+      aria-label="Course Breakdown, Class Leaderboard and Rubric Reference"
       className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-[#0f172a]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-        <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
           <button
             type="button"
             onClick={() => setTab('breakdown')}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition md:min-h-[32px] ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition md:min-h-[32px] ${
               tab === 'breakdown'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
             }`}
           >
             <Table2 className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-            Course Breakdown
+            Breakdown
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('leaderboard')}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition md:min-h-[32px] ${
+              tab === 'leaderboard'
+                ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5 text-indigo-700 dark:text-indigo-400" aria-hidden="true" />
+            Leaderboard
+            {csvEvaluation && (
+              <span className="font-mono-num rounded-full bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-teal-800 dark:text-teal-300">
+                {csvEvaluation.classSize}
+              </span>
+            )}
           </button>
           <button
             type="button"
             onClick={() => setTab('rubric')}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition md:min-h-[32px] ${
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition md:min-h-[32px] ${
               tab === 'rubric'
                 ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
@@ -111,7 +182,9 @@ export function BreakdownAndRubricPanel({
                         Class Rank
                       </span>
                       <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
-                        {course.isFailOverride ? '<40%' : `${course.classRank} of ${CLASS_SIZE}`}
+                        {course.isFailOverride
+                          ? '<40%'
+                          : `${course.classRank} of ${course.classSize}`}
                       </span>
                     </div>
                     <div className="text-right">
@@ -155,6 +228,12 @@ export function BreakdownAndRubricPanel({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {portfolio.evaluatedCourses.map((course) => {
                   const isSelected = course.courseId === selectedCourseId;
+                  const modeTag =
+                    course.gradingMode === 'csv'
+                      ? 'CSV'
+                      : course.gradingMode === 'cohort'
+                        ? 'Est'
+                        : 'Man';
                   return (
                     <tr
                       key={course.courseId}
@@ -185,10 +264,10 @@ export function BreakdownAndRubricPanel({
                         ) : (
                           <>
                             <span title={`Top ${course.topPercentile.toFixed(1)}%`}>
-                              {course.classRank}/{CLASS_SIZE}
+                              {course.classRank}/{course.classSize}
                             </span>
                             <span className="block text-[11px] text-slate-500 xl:ml-1 xl:inline dark:text-slate-400">
-                              ({course.gradingMode === 'cohort' ? 'Est' : 'Man'})
+                              ({modeTag})
                             </span>
                           </>
                         )}
@@ -236,6 +315,177 @@ export function BreakdownAndRubricPanel({
             </table>
           </div>
         </div>
+      ) : tab === 'leaderboard' ? (
+        <div className="mt-4 space-y-4">
+          {!csvEvaluation || !activeRawCourse || !activeCourse ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center dark:border-slate-700 dark:bg-slate-900/50">
+              <Users className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
+              <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
+                Upload Class CSV for {activeRawCourse?.name ?? 'Course'}
+              </h3>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                Upload a CSV containing descending student marks to unlock exact class cutoffs,
+                graded rankings, and CSV export.
+              </p>
+              {activeRawCourse && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCsvModal(activeRawCourse)}
+                  className="mt-3 inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-teal-700 md:min-h-[34px]"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  Upload / Paste Class CSV
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Pinned Live Student Placement */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/60 px-3.5 py-2.5 text-xs dark:border-teal-500/30 dark:bg-teal-500/10">
+                <div>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {activeRawCourse.name}
+                  </span>
+                  <span className="ml-2 text-slate-600 dark:text-slate-300">
+                    Your Score:{' '}
+                    <strong className="font-mono-num">
+                      {activeCourse.totalScorePercent.toFixed(1)}%
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-num font-bold text-teal-800 dark:text-teal-200">
+                    Rank #{csvEvaluation.userRank}/{csvEvaluation.classSize} (Top{' '}
+                    {csvEvaluation.userTopPercentile.toFixed(1)}%)
+                  </span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${getGradeBadgeClasses(
+                      csvEvaluation.userGrade
+                    )}`}
+                  >
+                    {csvEvaluation.userGrade} ({csvEvaluation.userCgpa.toFixed(1)})
+                  </span>
+                </div>
+              </div>
+
+              {/* Exact Class Cutoffs Grid */}
+              <div>
+                <h4 className="mb-2 text-xs font-bold tracking-wide text-slate-800 uppercase dark:text-slate-200">
+                  Exact Class Grade Cutoffs ({csvEvaluation.classSize} Students)
+                </h4>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {csvEvaluation.cutoffs.map((c) => (
+                    <div
+                      key={c.grade}
+                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900/50"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${getGradeBadgeClasses(
+                            c.grade
+                          )}`}
+                        >
+                          {c.grade}
+                        </span>
+                        <span className="font-mono-num text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          {c.minScore !== null
+                            ? c.grade === 'F'
+                              ? `<40%`
+                              : `≥${c.minScore.toFixed(1)}%`
+                            : '—'}
+                        </span>
+                      </div>
+                      <span className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                        ({c.studentCount})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Search + Download Export */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 md:min-h-[34px] dark:border-slate-700 dark:bg-slate-900">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search student, rank, or grade…"
+                    aria-label="Filter class leaderboard"
+                    className="w-full min-w-0 bg-transparent text-base text-slate-900 outline-none sm:text-xs dark:text-white"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadGradedCsv}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 md:min-h-[34px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export Graded CSV
+                </button>
+              </div>
+
+              {/* Graded Leaderboard Table */}
+              <div className="max-h-80 overflow-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                    <tr>
+                      <th className="px-2.5 py-2 font-semibold">Rank</th>
+                      <th className="px-2.5 py-2 font-semibold">Student</th>
+                      <th className="px-2.5 py-2 text-right font-semibold">Marks</th>
+                      <th className="px-2.5 py-2 text-right font-semibold">Top %</th>
+                      <th className="px-2.5 py-2 text-center font-semibold">Grade</th>
+                      <th className="px-2.5 py-2 text-right font-semibold">CGPA</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredLeaderboard.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={
+                          row.isSelf
+                            ? 'bg-teal-50/80 font-semibold dark:bg-teal-500/15'
+                            : 'bg-white dark:bg-slate-950/40'
+                        }
+                      >
+                        <td className="font-mono-num px-2.5 py-1.5 font-bold text-slate-700 dark:text-slate-200">
+                          #{row.rank}
+                        </td>
+                        <td className="max-w-[130px] truncate px-2.5 py-1.5 text-slate-800 dark:text-slate-100">
+                          {row.label}
+                          {row.isSelf && (
+                            <span className="ml-1.5 rounded bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              You
+                            </span>
+                          )}
+                        </td>
+                        <td className="font-mono-num px-2.5 py-1.5 text-right font-semibold text-slate-900 dark:text-white">
+                          {row.score.toFixed(1)}%
+                        </td>
+                        <td className="font-mono-num px-2.5 py-1.5 text-right text-slate-600 dark:text-slate-300">
+                          {row.topPercentile.toFixed(1)}%
+                        </td>
+                        <td className="px-2.5 py-1.5 text-center">
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${getGradeBadgeClasses(
+                              row.grade
+                            )}`}
+                          >
+                            {row.grade}
+                          </span>
+                        </td>
+                        <td className="font-mono-num px-2.5 py-1.5 text-right font-bold text-slate-900 dark:text-white">
+                          {row.cgpa.toFixed(1)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
       ) : (
         <div className="mt-4 space-y-5">
           {/* Percentile Rubric */}
@@ -248,7 +498,10 @@ export function BreakdownAndRubricPanel({
                 <thead className="bg-[#0f1e36] text-white">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Percentile Range</th>
-                    <th className="px-3 py-2 font-semibold">Ranks (of {CLASS_SIZE})</th>
+                    <th className="px-3 py-2 font-semibold">Ranks (of {activeClassSize})</th>
+                    {csvEvaluation && (
+                      <th className="px-3 py-2 text-right font-semibold">Cutoff</th>
+                    )}
                     <th className="px-3 py-2 text-center font-semibold">Grade</th>
                     <th className="px-3 py-2 text-right font-semibold">CGPA</th>
                   </tr>
@@ -257,7 +510,8 @@ export function BreakdownAndRubricPanel({
                   {MIRAI_RUBRIC.map((band) => {
                     const isActive =
                       activeCourse && !activeCourse.isFailOverride && activeCourse.grade === band.grade;
-                    const { first, last } = getBandRanks(band);
+                    const { first, last } = getBandRanks(band, activeClassSize);
+                    const cutoffRow = csvEvaluation?.cutoffs.find((c) => c.grade === band.grade);
                     return (
                       <tr
                         key={band.grade}
@@ -271,11 +525,24 @@ export function BreakdownAndRubricPanel({
                           {band.rangeText}
                         </td>
                         <td className="font-mono-num px-3 py-2 whitespace-nowrap text-slate-800 dark:text-slate-200">
-                          {first}–{last}
-                          <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            ({last - first + 1})
-                          </span>
+                          {last >= first ? (
+                            <>
+                              {first}–{last}
+                              <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                ({last - first + 1})
+                              </span>
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
+                        {csvEvaluation && (
+                          <td className="font-mono-num px-3 py-2 text-right text-slate-700 dark:text-slate-200">
+                            {cutoffRow?.minScore !== null && cutoffRow?.minScore !== undefined
+                              ? `≥${cutoffRow.minScore.toFixed(1)}%`
+                              : '—'}
+                          </td>
+                        )}
                         <td className="px-3 py-2 text-center">
                           <span
                             className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${getGradeBadgeClasses(
@@ -298,7 +565,10 @@ export function BreakdownAndRubricPanel({
                         : 'bg-rose-50/50 dark:bg-rose-500/5'
                     }
                   >
-                    <td colSpan={2} className="px-3 py-2 text-rose-800 dark:text-rose-200">
+                    <td
+                      colSpan={csvEvaluation ? 3 : 2}
+                      className="px-3 py-2 text-rose-800 dark:text-rose-200"
+                    >
                       Absolute Score &lt; 40.00% (Failing Override)
                     </td>
                     <td className="px-3 py-2 text-center">

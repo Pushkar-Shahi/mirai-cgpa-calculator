@@ -6,6 +6,7 @@ import {
   CLASS_SIZE,
   estimateRank,
   estimateTopPercentile,
+  evaluateClassCsvDistribution,
   evaluateCourse,
   getBandRanks,
   mapPercentileToRubric,
@@ -13,7 +14,7 @@ import {
   simulateWhatIf,
 } from './cgpaEngine';
 import { APP_PRESETS, createDsaTemplate, createWebDevTemplate } from '../data/presets';
-import type { Course } from '../types/cgpa';
+import type { ClassCsvData, Course } from '../types/cgpa';
 
 describe('calculateAttendanceMarks', () => {
   it('follows every Mirai attendance tier accurately', () => {
@@ -240,5 +241,100 @@ describe('simulateWhatIf', () => {
     // Ensure original course array was not mutated
     const origFinal = courses[1].components.find((c) => c.isFinalExam);
     expect(origFinal?.kind === 'standard' ? origFinal.rawMarks : null).toBe(26);
+  });
+});
+
+describe('Class CSV empirical ranking & cutoffs', () => {
+  it('grades 100 descending students into exact 10/10/.../20 percentile slabs with <40% F override', () => {
+    const entries = Array.from({ length: 100 }, (_, i) => ({
+      id: `s-${i + 1}`,
+      label: `Student ${i + 1}`,
+      score: 100 - i * 0.65, // ranges from 100 down to 35.65
+    }));
+    const csv: ClassCsvData = {
+      fileName: 'batch100.csv',
+      uploadedAt: 1,
+      maxMarks: 100,
+      entries,
+    };
+
+    const result = evaluateClassCsvDistribution(csv);
+    expect(result.classSize).toBe(100);
+    expect(result.cutoffs.find((c) => c.grade === 'A+')?.studentCount).toBe(10);
+    expect(result.cutoffs.find((c) => c.grade === 'A')?.studentCount).toBe(10);
+    expect(result.cutoffs.find((c) => c.grade === 'A-')?.studentCount).toBe(10);
+    expect(result.cutoffs.find((c) => c.grade === 'D')?.studentCount).toBe(10);
+    // Remaining 20 bottom students split between E (>=40%) and F (<40%)
+    const eCount = result.cutoffs.find((c) => c.grade === 'E')?.studentCount ?? 0;
+    const fCount = result.cutoffs.find((c) => c.grade === 'F')?.studentCount ?? 0;
+    expect(eCount + fCount).toBe(20);
+    expect(fCount).toBeGreaterThan(0);
+  });
+
+  it('gives tied scores the exact same competition rank and grade', () => {
+    const scores = [98, 95, 95, 92, 88, 84, 80, 75, 70, 60];
+    const csv: ClassCsvData = {
+      fileName: 'ties.csv',
+      uploadedAt: 1,
+      maxMarks: 100,
+      entries: scores.map((score, i) => ({ id: `id-${i}`, label: `S${i + 1}`, score })),
+    };
+
+    const result = evaluateClassCsvDistribution(csv);
+    expect(result.leaderboard[1]).toMatchObject({ rank: 2, topPercentile: 20, grade: 'A' });
+    expect(result.leaderboard[2]).toMatchObject({ rank: 2, topPercentile: 20, grade: 'A' });
+    expect(result.leaderboard[3]).toMatchObject({ rank: 4, topPercentile: 40, grade: 'B+' });
+  });
+
+  it('replaces selfEntryId dynamically during course evaluation and solves What-If CSV targets', () => {
+    // 10 students where 99, 97, 92 are above Web Dev (88.0), so 88.0 is rank #4/10 (B+ 8.5).
+    // Web Dev non-final marks = 58.5, max possible total = 93.5, so tying 92 (Rank #3 -> A-) IS reachable!
+    const scores = [99, 97, 92, 88, 82, 78, 72, 65, 55, 45];
+    const csv: ClassCsvData = {
+      fileName: 'high-batch.csv',
+      uploadedAt: 1,
+      maxMarks: 100,
+      entries: scores.map((score, i) => ({ id: `row-${i + 1}`, label: `Student ${i + 1}`, score })),
+      selfEntryId: 'row-4',
+    };
+
+    const web = createWebDevTemplate({ gradingMode: 'csv', classCsv: csv });
+    const evalWeb = evaluateCourse(web);
+    expect(evalWeb.classSize).toBe(10);
+    expect(evalWeb.classRank).toBe(4);
+    expect(evalWeb.grade).toBe('B+');
+    expect(evalWeb.cgpa).toBe(8.5);
+
+    // Solve What-If Final Exam needed to jump to A- (rank <= 3 => tie/beat 92.0)
+    const [sim] = simulateWhatIf([web], 8.77, {}, 'truncate').courseSimulations;
+    expect(sim.nextTierTarget?.grade).toBe('A-');
+    expect(sim.nextTierTarget?.maxRank).toBe(3);
+    expect(sim.nextTierTarget?.requiredFinalPercent).not.toBeNull();
+
+    // Verify that exact percentage actually earns >= 9.0 CGPA
+    const atTarget = simulateWhatIf(
+      [web],
+      8.77,
+      { [web.id]: sim.nextTierTarget!.requiredFinalPercent! },
+      'truncate'
+    ).simulated.evaluatedCourses[0];
+    expect(atTarget.cgpa).toBeGreaterThanOrEqual(9.0);
+
+    // If Rank #3 is 95 (> max achievable 93.5), requiredFinalPercent is null
+    const unreachableCsv: ClassCsvData = {
+      ...csv,
+      entries: [99, 97, 95, 88, 82, 78, 72, 65, 55, 45].map((score, i) => ({
+        id: `row-${i + 1}`,
+        label: `Student ${i + 1}`,
+        score,
+      })),
+    };
+    const [unreachableSim] = simulateWhatIf(
+      [createWebDevTemplate({ gradingMode: 'csv', classCsv: unreachableCsv })],
+      8.77,
+      {},
+      'truncate'
+    ).courseSimulations;
+    expect(unreachableSim.nextTierTarget?.requiredFinalPercent).toBeNull();
   });
 });

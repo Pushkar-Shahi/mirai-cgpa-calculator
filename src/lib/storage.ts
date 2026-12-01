@@ -1,5 +1,11 @@
 import { APP_PRESETS } from '../data/presets';
-import type { AssessmentComponent, Course, PrecisionMode } from '../types/cgpa';
+import type {
+  AssessmentComponent,
+  ClassCsvData,
+  ClassCsvEntry,
+  Course,
+  PrecisionMode,
+} from '../types/cgpa';
 import { clamp, CLASS_SIZE } from './cgpaEngine';
 
 export const STORAGE_KEY = 'mirai-cgpa-studio-v1';
@@ -50,6 +56,41 @@ function sanitizeComponent(raw: unknown): AssessmentComponent | null {
   };
 }
 
+function sanitizeClassCsv(raw: unknown): ClassCsvData | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.entries)) return undefined;
+
+  const entries: ClassCsvEntry[] = [];
+  obj.entries.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const e = item as Record<string, unknown>;
+    const score = typeof e.score === 'number' && Number.isFinite(e.score) ? clamp(e.score, 0, 100) : null;
+    if (score === null) return;
+    entries.push({
+      id: typeof e.id === 'string' && e.id ? e.id : `csv-row-${idx + 1}`,
+      label: typeof e.label === 'string' && e.label ? e.label : `Student #${idx + 1}`,
+      score,
+    });
+  });
+
+  if (entries.length === 0) return undefined;
+  entries.sort((a, b) => b.score - a.score);
+
+  const selfEntryId =
+    typeof obj.selfEntryId === 'string' && entries.some((e) => e.id === obj.selfEntryId)
+      ? obj.selfEntryId
+      : undefined;
+
+  return {
+    fileName: typeof obj.fileName === 'string' && obj.fileName ? obj.fileName : 'class-marks.csv',
+    uploadedAt: finiteOr(obj.uploadedAt, Date.now()),
+    maxMarks: Math.max(1, finiteOr(obj.maxMarks, 100)),
+    entries,
+    selfEntryId,
+  };
+}
+
 function sanitizeCourse(raw: unknown): Course | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -63,16 +104,24 @@ function sanitizeCourse(raw: unknown): Course | null {
 
   // Saves made before ranks existed hold a manual "top %" instead.
   const legacyRank = (finiteOr(obj.manualPercentile, 15) / 100) * CLASS_SIZE;
+  const classCsv = sanitizeClassCsv(obj.classCsv);
+  const gradingMode =
+    obj.gradingMode === 'csv'
+      ? 'csv'
+      : obj.gradingMode === 'manual'
+        ? 'manual'
+        : 'cohort';
 
   return {
     id: typeof obj.id === 'string' && obj.id ? obj.id : `course-${Math.random().toString(36).slice(2, 7)}`,
     code: typeof obj.code === 'string' ? obj.code : 'COURSE',
     name: typeof obj.name === 'string' && obj.name ? obj.name : 'Course',
     credits: clamp(finiteOr(obj.credits, 1.0), 0.25, 20),
-    gradingMode: obj.gradingMode === 'manual' ? 'manual' : 'cohort',
+    gradingMode,
     cohortMean: clamp(finiteOr(obj.cohortMean, 68), 20, 95),
     cohortStdDev: clamp(finiteOr(obj.cohortStdDev, 12), 4, 30),
     manualRank: clamp(Math.round(finiteOr(obj.manualRank, legacyRank)), 1, CLASS_SIZE),
+    classCsv,
     components,
   };
 }

@@ -1,9 +1,13 @@
 import type {
   AcademicStanding,
   AssessmentComponent,
+  ClassCsvData,
+  ClassCsvEvaluation,
   Course,
+  CsvCutoffRow,
   EvaluatedComponent,
   EvaluatedCourse,
+  GradedCsvRow,
   LetterGrade,
   PortfolioEvaluation,
   PrecisionMode,
@@ -209,16 +213,136 @@ export function estimateTopPercentile(
   return clamp(Math.round(topPct * 100) / 100, 0.01, 100);
 }
 
-/** Estimated class rank (1 = topper): rank k covers the k-th 1/CLASS_SIZE slice of the curve. */
-export function estimateRank(topPercentile: number): number {
-  return clamp(Math.ceil((topPercentile / 100) * CLASS_SIZE), 1, CLASS_SIZE);
+/** Estimated class rank (1 = topper): rank k covers the k-th 1/classSize slice of the curve. */
+export function estimateRank(topPercentile: number, classSize = CLASS_SIZE): number {
+  return clamp(Math.ceil((topPercentile / 100) * classSize), 1, classSize);
 }
 
-/** Ranks that fall inside a rubric band. A rank qualifies when rank / CLASS_SIZE is within the band. */
-export function getBandRanks(band: RubricBand): { first: number; last: number } {
+/** Ranks that fall inside a rubric band. A rank qualifies when rank / classSize is within the band. */
+export function getBandRanks(
+  band: RubricBand,
+  classSize = CLASS_SIZE
+): { first: number; last: number } {
   return {
-    first: Math.floor((band.minPercentile * CLASS_SIZE) / 100) + 1,
-    last: Math.floor((band.maxPercentile * CLASS_SIZE) / 100),
+    first: Math.floor((band.minPercentile * classSize) / 100) + 1,
+    last: Math.floor((band.maxPercentile * classSize) / 100),
+  };
+}
+
+/**
+ * Computes empirical competition rank (1 = highest score) against an uploaded Class CSV.
+ * When selfEntryId is set, that row is excluded so the student's live score replaces it cleanly.
+ */
+export function rankScoreInCsv(csv: ClassCsvData, scorePercent: number): number {
+  const n = csv.entries.length;
+  if (n === 0) return 1;
+  let higherCount = 0;
+  for (const entry of csv.entries) {
+    if (csv.selfEntryId && entry.id === csv.selfEntryId) continue;
+    if (entry.score > scorePercent) higherCount++;
+  }
+  return clamp(higherCount + 1, 1, n);
+}
+
+/**
+ * Evaluates every student in an uploaded descending Class CSV against Slide 15's rubric
+ * and computes exact grade cutoffs and optional live student placement.
+ */
+export function evaluateClassCsvDistribution(
+  csv: ClassCsvData,
+  userScorePercent?: number
+): ClassCsvEvaluation {
+  const n = csv.entries.length;
+  if (n === 0) {
+    return {
+      classSize: 0,
+      userRank: 1,
+      userTopPercentile: 100,
+      userGrade: 'F',
+      userCgpa: FAIL_CGPA,
+      cutoffs: [],
+      leaderboard: [],
+    };
+  }
+
+  const workingEntries = csv.entries
+    .map((entry) => {
+      const isSelf = Boolean(csv.selfEntryId && entry.id === csv.selfEntryId);
+      return {
+        ...entry,
+        isSelf,
+        score: isSelf && userScorePercent !== undefined ? clamp(userScorePercent, 0, 100) : entry.score,
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const leaderboard: GradedCsvRow[] = [];
+  let currentRank = 1;
+
+  for (let i = 0; i < workingEntries.length; i++) {
+    const entry = workingEntries[i];
+    if (i > 0 && entry.score < workingEntries[i - 1].score) {
+      currentRank = i + 1;
+    }
+    const topPercentile = (currentRank / n) * 100;
+    const isFailOverride = entry.score < FAIL_SCORE_THRESHOLD;
+    const band = mapPercentileToRubric(topPercentile);
+
+    leaderboard.push({
+      id: entry.id,
+      rank: currentRank,
+      label: entry.label,
+      score: Math.round(entry.score * 100) / 100,
+      topPercentile: Math.round(topPercentile * 100) / 100,
+      grade: isFailOverride ? 'F' : band.grade,
+      cgpa: isFailOverride ? FAIL_CGPA : band.cgpa,
+      isFailOverride,
+      isSelf: entry.isSelf,
+    });
+  }
+
+  const cutoffs: CsvCutoffRow[] = MIRAI_RUBRIC.map((band) => {
+    const { first, last } = getBandRanks(band, n);
+    const hasRanks = last >= first;
+    const matching = leaderboard.filter((r) => !r.isFailOverride && r.grade === band.grade);
+    return {
+      grade: band.grade,
+      cgpa: band.cgpa,
+      rangeText: band.rangeText,
+      firstRank: hasRanks ? first : null,
+      lastRank: hasRanks ? last : null,
+      maxScore: matching.length > 0 ? matching[0].score : null,
+      minScore: matching.length > 0 ? matching[matching.length - 1].score : null,
+      studentCount: matching.length,
+    };
+  });
+
+  const failing = leaderboard.filter((r) => r.isFailOverride);
+  cutoffs.push({
+    grade: 'F',
+    cgpa: FAIL_CGPA,
+    rangeText: 'Absolute Score < 40.00%',
+    firstRank: null,
+    lastRank: null,
+    maxScore: failing.length > 0 ? failing[0].score : null,
+    minScore: failing.length > 0 ? failing[failing.length - 1].score : null,
+    studentCount: failing.length,
+  });
+
+  const effectiveScore = userScorePercent ?? workingEntries[0].score;
+  const userRank = rankScoreInCsv(csv, effectiveScore);
+  const userTopPercentile = (userRank / n) * 100;
+  const userFail = effectiveScore < FAIL_SCORE_THRESHOLD;
+  const userBand = mapPercentileToRubric(userTopPercentile);
+
+  return {
+    classSize: n,
+    userRank,
+    userTopPercentile: Math.round(userTopPercentile * 100) / 100,
+    userGrade: userFail ? 'F' : userBand.grade,
+    userCgpa: userFail ? FAIL_CGPA : userBand.cgpa,
+    cutoffs,
+    leaderboard,
   };
 }
 
@@ -278,13 +402,17 @@ export function evaluateCourse(course: Course): EvaluatedCourse {
   const rawPercent = totalMaxWeight > 0 ? (totalEarnedMarks / totalMaxWeight) * 100 : 0;
   const totalScorePercent = clamp(Math.round(rawPercent * 10000) / 10000, 0, 100);
 
-  const classRank =
-    course.gradingMode === 'cohort'
+  const hasCsv = course.gradingMode === 'csv' && Boolean(course.classCsv?.entries.length);
+  const classSize = hasCsv ? course.classCsv!.entries.length : CLASS_SIZE;
+
+  const classRank = hasCsv
+    ? rankScoreInCsv(course.classCsv!, totalScorePercent)
+    : course.gradingMode === 'cohort'
       ? estimateRank(
           estimateTopPercentile(totalScorePercent, course.cohortMean, course.cohortStdDev)
         )
       : clamp(Math.round(course.manualRank), 1, CLASS_SIZE);
-  const resolvedPercentile = (classRank / CLASS_SIZE) * 100;
+  const resolvedPercentile = (classRank / classSize) * 100;
 
   const isFailOverride = totalScorePercent < FAIL_SCORE_THRESHOLD;
   let grade: LetterGrade;
@@ -317,6 +445,7 @@ export function evaluateCourse(course: Course): EvaluatedCourse {
     totalMaxWeight: Math.round(totalMaxWeight * 100) / 100,
     totalScorePercent: Math.round(totalScorePercent * 100) / 100,
     classRank,
+    classSize,
     topPercentile: resolvedPercentile,
     grade,
     cgpa,
@@ -450,7 +579,10 @@ export function simulateWhatIf(
       const minFinalToPassPercent = minFinalExamPercent(course, (e) => !e.isFailOverride);
 
       let nextTierTarget: WhatIfCourseSimulation['nextTierTarget'] = null;
-      if (course.gradingMode === 'cohort') {
+      const supportsDynamicTarget =
+        course.gradingMode === 'cohort' ||
+        (course.gradingMode === 'csv' && Boolean(course.classCsv?.entries.length));
+      if (supportsDynamicTarget) {
         const currentGradeIdx = MIRAI_RUBRIC.findIndex((b) => b.grade === simEval.grade);
         const targetBand =
           simEval.isFailOverride
@@ -460,12 +592,15 @@ export function simulateWhatIf(
               : null;
 
         if (targetBand) {
-          nextTierTarget = {
-            grade: targetBand.grade,
-            cgpa: targetBand.cgpa,
-            maxRank: getBandRanks(targetBand).last,
-            requiredFinalPercent: minFinalExamPercent(course, (e) => e.cgpa >= targetBand.cgpa),
-          };
+          const maxRank = getBandRanks(targetBand, baseEval.classSize).last;
+          if (maxRank >= 1) {
+            nextTierTarget = {
+              grade: targetBand.grade,
+              cgpa: targetBand.cgpa,
+              maxRank,
+              requiredFinalPercent: minFinalExamPercent(course, (e) => e.cgpa >= targetBand.cgpa),
+            };
+          }
         }
       }
 

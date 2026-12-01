@@ -39,4 +39,25 @@ describe('storage persistence sanitization', () => {
     expect(parsed?.universityCgpa).toBe(9.12);
     expect(parsed?.isDark).toBe(true);
   });
+
+  it('preserves uploaded Class CSV entries and selfEntryId across sanitization', () => {
+    const def = getDefaultPersistedState(false);
+    def.courses[0].gradingMode = 'csv';
+    def.courses[0].classCsv = {
+      fileName: 'web-batch.csv',
+      uploadedAt: 123456,
+      maxMarks: 100,
+      entries: [
+        { id: 'r1', label: 'Aarav', score: 96 },
+        { id: 'r2', label: 'Diya', score: 88 },
+      ],
+      selfEntryId: 'r2',
+    };
+
+    const sanitized = sanitizePersistedState(JSON.parse(JSON.stringify(def)), false);
+    expect(sanitized?.courses[0].gradingMode).toBe('csv');
+    expect(sanitized?.courses[0].classCsv?.fileName).toBe('web-batch.csv');
+    expect(sanitized?.courses[0].classCsv?.entries).toHaveLength(2);
+    expect(sanitized?.courses[0].classCsv?.selfEntryId).toBe('r2');
+  });
 });

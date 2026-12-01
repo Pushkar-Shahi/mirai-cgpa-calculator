@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Sparkles, Table2 } from 'lucide-react';
-import { BreakdownAndRubricPanel } from './components/BreakdownAndRubricPanel';
+import {
+  BreakdownAndRubricPanel,
+  type BreakdownPanelTab,
+} from './components/BreakdownAndRubricPanel';
+import { ClassCsvModal } from './components/ClassCsvModal';
 import { CourseInputPanel } from './components/CourseInputPanel';
 import { CourseModal } from './components/CourseModal';
 import { ExecutiveScorecard } from './components/ExecutiveScorecard';
@@ -58,6 +62,8 @@ export function App() {
   const [modalState, setModalState] = useState<
     { open: false } | { open: true; mode: 'create' | 'edit'; course?: Course }
   >({ open: false });
+  const [csvModalCourseId, setCsvModalCourseId] = useState<string | null>(null);
+  const [breakdownTab, setBreakdownTab] = useState<BreakdownPanelTab>('breakdown');
   const [mobileTab, setMobileTab] = useState<'courses' | 'breakdown' | 'whatif'>('courses');
   const [importError, setImportError] = useState<string | null>(null);
   const [deferredInstallPrompt, setDeferredInstallPrompt] =
@@ -339,6 +345,11 @@ export function App() {
               onOpenEditModal={(course) =>
                 setModalState({ open: true, mode: 'edit', course })
               }
+              onOpenCsvModal={(course) => setCsvModalCourseId(course.id)}
+              onOpenLeaderboard={() => {
+                setBreakdownTab('leaderboard');
+                setMobileTab('breakdown');
+              }}
               onDeleteCourse={handleDeleteCourse}
             />
           </div>
@@ -352,9 +363,13 @@ export function App() {
           >
             <div className={mobileTab === 'breakdown' ? 'block' : 'hidden md:block'}>
               <BreakdownAndRubricPanel
+                courses={courses}
                 portfolio={portfolio}
                 selectedCourseId={selectedCourseId}
                 onSelectCourse={setSelectedCourseId}
+                onOpenCsvModal={(course) => setCsvModalCourseId(course.id)}
+                activeTab={breakdownTab}
+                onChangeTab={setBreakdownTab}
               />
             </div>
 
@@ -446,6 +461,25 @@ export function App() {
           onClose={() => setModalState({ open: false })}
         />
       )}
+
+      {csvModalCourseId && (() => {
+        const target = courses.find((c) => c.id === csvModalCourseId);
+        if (!target) return null;
+        return (
+          <ClassCsvModal
+            course={target}
+            onSaveCsv={(csvData) => {
+              handleUpdateCourse({
+                ...target,
+                gradingMode: 'csv',
+                classCsv: csvData,
+              });
+              setCsvModalCourseId(null);
+            }}
+            onClose={() => setCsvModalCourseId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

@@ -18,6 +18,7 @@ export function createWebDevTemplate(overrides?: Partial<Course>): Course {
     cohortMean: overrides?.cohortMean ?? 68,
     cohortStdDev: overrides?.cohortStdDev ?? 12,
     manualRank: overrides?.manualRank ?? 3,
+    classCsv: overrides?.classCsv,
     components: overrides?.components ?? [
       {
         id: 'web-att',
@@ -77,6 +78,7 @@ export function createDsaTemplate(overrides?: Partial<Course>): Course {
     cohortMean: overrides?.cohortMean ?? 68,
     cohortStdDev: overrides?.cohortStdDev ?? 12,
     manualRank: overrides?.manualRank ?? 9,
+    classCsv: overrides?.classCsv,
     components: overrides?.components ?? [
       {
         id: 'dsa-att',

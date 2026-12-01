@@ -259,4 +259,31 @@ describe('Mirai × University CGPA Studio UI', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('uploads descending Class CSV via modal, re-grades against real class ranks, and persists', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+
+    await user.click(screen.getByRole('button', { name: 'Class CSV' }));
+    await user.click(screen.getByRole('button', { name: /upload \/ paste csv/i }));
+
+    const dialog = screen.getByRole('dialog');
+    const textarea = within(dialog).getByLabelText(/csv \/ marks data/i);
+    // 10 students where 3 scored 96, 94, 91 — so Web Dev's 88.0% becomes rank #4/10 (B+ 8.5) instead of A+ (10.0)
+    await user.type(textarea, '96\n94\n91\n88\n82\n78\n72\n65\n55\n45');
+
+    await user.click(within(dialog).getByRole('button', { name: /use class csv \(10 students\)/i }));
+
+    expect(screen.getByText(/10 students • Top 40\.0% \(Rank #4\)/i)).toBeTruthy();
+    expect(screen.getByText(/B\+ ≥ 88\.0%/i)).toBeTruthy();
+
+    // Open Class Leaderboard tab
+    await user.click(screen.getByRole('button', { name: /view leaderboard/i }));
+    expect(screen.getByText(/Exact Class Grade Cutoffs \(10 Students\)/i)).toBeTruthy();
+
+    // Persists across unmount/remount
+    unmount();
+    render(<App />);
+    expect(screen.getByText(/10 students • Top 40\.0% \(Rank #4\)/i)).toBeTruthy();
+  });
 });

@@ -1,5 +1,5 @@
 export type PrecisionMode = 'truncate' | 'round';
-export type GradingMode = 'cohort' | 'manual';
+export type GradingMode = 'csv' | 'cohort' | 'manual';
 
 export type LetterGrade =
   | 'A+'
@@ -20,6 +20,53 @@ export interface RubricBand {
   maxPercentile: number;
   label: string;
   rangeText: string;
+}
+
+export interface ClassCsvEntry {
+  id: string;
+  label: string;
+  score: number;
+}
+
+export interface ClassCsvData {
+  fileName: string;
+  uploadedAt: number;
+  maxMarks: number;
+  entries: ClassCsvEntry[];
+  selfEntryId?: string;
+}
+
+export interface CsvCutoffRow {
+  grade: LetterGrade;
+  cgpa: number;
+  rangeText: string;
+  firstRank: number | null;
+  lastRank: number | null;
+  minScore: number | null;
+  maxScore: number | null;
+  studentCount: number;
+}
+
+export interface GradedCsvRow {
+  id: string;
+  rank: number;
+  label: string;
+  score: number;
+  topPercentile: number;
+  grade: LetterGrade;
+  cgpa: number;
+  isFailOverride: boolean;
+  isSelf: boolean;
+}
+
+export interface ClassCsvEvaluation {
+  classSize: number;
+  userRank: number;
+  userTopPercentile: number;
+  userGrade: LetterGrade;
+  userCgpa: number;
+  cutoffs: CsvCutoffRow[];
+  leaderboard: GradedCsvRow[];
 }
 
 export interface AttendanceComponent {
@@ -52,6 +99,7 @@ export interface Course {
   cohortMean: number;
   cohortStdDev: number;
   manualRank: number;
+  classCsv?: ClassCsvData;
   components: AssessmentComponent[];
 }
 
@@ -77,6 +125,7 @@ export interface EvaluatedCourse {
   totalMaxWeight: number;
   totalScorePercent: number;
   classRank: number;
+  classSize: number;
   topPercentile: number;
   grade: LetterGrade;
   cgpa: number;

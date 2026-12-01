@@ -2,13 +2,27 @@ import {
   AlertTriangle,
   BookOpen,
   Edit3,
+  FileSpreadsheet,
   HeartPulse,
   Plus,
   Sliders,
   Trash2,
   TrendingUp,
+  Upload,
 } from 'lucide-react';
-import { clamp, CLASS_SIZE, evaluateCourse, getBandRanks, MIRAI_RUBRIC } from '../lib/cgpaEngine';
+import {
+  clamp,
+  CLASS_SIZE,
+  evaluateClassCsvDistribution,
+  evaluateCourse,
+  getBandRanks,
+  MIRAI_RUBRIC,
+} from '../lib/cgpaEngine';
+import {
+  buildClassCsvData,
+  createSampleClassCsvText,
+  parseRawCsvGrid,
+} from '../lib/csvParser';
 import { getGradeBadgeClasses, getProgressBarColor } from '../lib/gradeStyles';
 import type { Course, EvaluatedCourse } from '../types/cgpa';
 import { DualScoreInput } from './DualScoreInput';
@@ -22,6 +36,8 @@ interface CourseInputPanelProps {
   onUpdateCourse: (course: Course) => void;
   onOpenCreateModal: () => void;
   onOpenEditModal: (course: Course) => void;
+  onOpenCsvModal: (course: Course) => void;
+  onOpenLeaderboard: () => void;
   onDeleteCourse: (courseId: string) => void;
 }
 
@@ -94,6 +110,8 @@ export function CourseInputPanel({
   onUpdateCourse,
   onOpenCreateModal,
   onOpenEditModal,
+  onOpenCsvModal,
+  onOpenLeaderboard,
   onDeleteCourse,
 }: CourseInputPanelProps) {
   const activeCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
@@ -456,22 +474,33 @@ export function CourseInputPanel({
           })}
         </div>
 
-        {/* Hybrid Grading Basis Card (Cohort Estimator + Manual Percentile Override) */}
+        {/* Hybrid Grading Basis Card (Class CSV + Cohort Estimator + Manual Rank) */}
         <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
               <div>
                 <h3 className="text-xs font-bold tracking-wide text-slate-800 uppercase dark:text-slate-200">
-                  Class Rank · {CLASS_SIZE} Students (Score ≥ 40%)
+                  Class Rank · {activeEval.classSize} Students (Score ≥ 40%)
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Estimate your rank from the class curve, or enter your exact rank
+                  Upload descending class marks CSV for exact rank, estimate curve, or enter rank
                 </p>
               </div>
             </div>
 
-            <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950">
+            <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-950">
+              <button
+                type="button"
+                onClick={() => onUpdateCourse({ ...activeCourse, gradingMode: 'csv' })}
+                className={`min-h-[38px] rounded-lg px-3 py-1.5 text-xs font-semibold transition md:min-h-[30px] md:py-1 ${
+                  activeCourse.gradingMode === 'csv'
+                    ? 'bg-teal-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                }`}
+              >
+                Class CSV
+              </button>
               <button
                 type="button"
                 onClick={() => onUpdateCourse({ ...activeCourse, gradingMode: 'cohort' })}
@@ -497,7 +526,123 @@ export function CourseInputPanel({
             </div>
           </div>
 
-          {activeCourse.gradingMode === 'cohort' ? (
+          {activeCourse.gradingMode === 'csv' ? (
+            (() => {
+              const csvData = activeCourse.classCsv;
+              const csvEval =
+                csvData && csvData.entries.length > 0
+                  ? evaluateClassCsvDistribution(csvData, activeEval.totalScorePercent)
+                  : null;
+
+              if (!csvData || !csvEval) {
+                return (
+                  <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-white p-4 sm:flex-row sm:items-center dark:border-slate-700 dark:bg-slate-950/70">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                        <FileSpreadsheet className="h-4 w-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+                        No Class Marks CSV Uploaded for {activeCourse.code}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        Upload or paste your class&apos;s descending marks CSV to grade by real top 10% slabs.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenCsvModal(activeCourse)}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-teal-700 md:min-h-[34px]"
+                      >
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                        Upload / Paste CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const grid = parseRawCsvGrid(createSampleClassCsvText(activeCourse.name));
+                          if (!grid) return;
+                          const built = buildClassCsvData(grid, {
+                            fileName: `${activeCourse.code.toLowerCase()}-sample-34.csv`,
+                            scoreCol: grid.detectedScoreCol,
+                            labelCol: grid.detectedLabelCol,
+                            maxMarks: grid.suggestedMaxMarks,
+                          });
+                          if (built) {
+                            onUpdateCourse({ ...activeCourse, gradingMode: 'csv', classCsv: built });
+                          }
+                        }}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 md:min-h-[34px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        Try 34-Student Sample
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              const visibleCutoffs = csvEval.cutoffs.filter(
+                (c) => c.grade !== 'F' && c.minScore !== null
+              );
+
+              return (
+                <div className="mt-4 space-y-3 rounded-xl border border-teal-200/80 bg-white p-3.5 dark:border-teal-500/25 dark:bg-slate-950/80">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500/15 px-2.5 py-1 text-xs font-bold text-teal-800 dark:text-teal-300">
+                        <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                        {csvData.fileName}
+                      </span>
+                      <span className="font-mono-num text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        {csvEval.classSize} students • Top {csvEval.userTopPercentile.toFixed(1)}% (Rank #{csvEval.userRank})
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={onOpenLeaderboard}
+                        className="inline-flex min-h-[38px] items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-200 md:min-h-[30px] dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                      >
+                        View Leaderboard
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCsvModal(activeCourse)}
+                        className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:min-h-[30px] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        Replace CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateCourse({ ...activeCourse, classCsv: undefined })
+                        }
+                        className="inline-flex min-h-[38px] items-center rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50 md:min-h-[30px] dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Exact Class Cutoffs Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                    <span className="mr-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Class Cutoffs:
+                    </span>
+                    {visibleCutoffs.slice(0, 6).map((c) => (
+                      <span
+                        key={c.grade}
+                        className={`font-mono-num rounded-md px-2 py-0.5 text-[11px] font-semibold ${getGradeBadgeClasses(
+                          c.grade
+                        )}`}
+                      >
+                        {c.grade} ≥ {c.minScore?.toFixed(1)}%
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()
+          ) : activeCourse.gradingMode === 'cohort' ? (
             <div className="mt-4 grid grid-cols-1 items-center gap-4 md:grid-cols-12">
               <div className="space-y-2.5 md:col-span-7">
                 <div className="flex flex-wrap items-center gap-2">
