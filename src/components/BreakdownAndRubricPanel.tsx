@@ -140,9 +140,9 @@ export function BreakdownAndRubricPanel({
 
           {/* Tablet & Desktop Table (≥ 640px) */}
           <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full text-left text-xs [&_td+td]:pl-2 [&_th+th]:pl-2">
+            <table className="w-full text-left text-xs [&_td+td]:pl-1 [&_th+th]:pl-1 xl:[&_td+td]:pl-2 xl:[&_th+th]:pl-2">
               <thead>
-                <tr className="border-b border-slate-200 text-[11px] font-bold tracking-wider text-slate-600 uppercase dark:border-slate-800 dark:text-slate-300">
+                <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase xl:tracking-wider dark:border-slate-800 dark:text-slate-300">
                   <th className="pb-2.5">Course</th>
                   <th className="pb-2.5 text-right">Credits</th>
                   <th className="pb-2.5 text-right">Score</th>
@@ -187,7 +187,7 @@ export function BreakdownAndRubricPanel({
                             <span title={`Top ${course.topPercentile.toFixed(1)}%`}>
                               {course.classRank}/{CLASS_SIZE}
                             </span>
-                            <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="block text-[11px] text-slate-500 xl:ml-1 xl:inline dark:text-slate-400">
                               ({course.gradingMode === 'cohort' ? 'Est' : 'Man'})
                             </span>
                           </>
