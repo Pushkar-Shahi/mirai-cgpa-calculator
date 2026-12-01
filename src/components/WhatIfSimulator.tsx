@@ -249,7 +249,7 @@ export function WhatIfSimulator({
                         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-500/25 md:min-h-[28px] md:py-0.5 md:text-[11px] dark:text-indigo-200"
                       >
                         <Target className="h-3.5 w-3.5 md:h-3 md:w-3" aria-hidden="true" />
-                        Target {sim.nextTierTarget.grade} ({sim.nextTierTarget.cgpa.toFixed(1)}):{' '}
+                        Target {sim.nextTierTarget.grade} (rank ≤ {sim.nextTierTarget.maxRank}):{' '}
                         {sim.nextTierTarget.requiredFinalPercent}% Final
                       </button>
                     )}

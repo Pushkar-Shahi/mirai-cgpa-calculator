@@ -19,6 +19,17 @@ describe('storage persistence sanitization', () => {
     expect(sanitized!.selectedCourseId).toBe(def.courses[0].id);
   });
 
+  it('converts an older saved "top %" into a rank out of 34', () => {
+    const def = getDefaultPersistedState(false);
+    const legacy = def.courses.map(({ manualRank: _unused, ...course }, i) => ({
+      ...course,
+      manualPercentile: [15, 100][i],
+    }));
+
+    const sanitized = sanitizePersistedState({ ...def, courses: legacy }, false);
+    expect(sanitized!.courses.map((c) => c.manualRank)).toEqual([5, 34]);
+  });
+
   it('rejects malformed backup JSON and accepts valid exported state', () => {
     expect(parseBackupJson('{bad json', false)).toBeNull();
     const def = getDefaultPersistedState(true);

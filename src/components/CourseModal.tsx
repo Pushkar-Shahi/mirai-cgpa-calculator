@@ -25,7 +25,7 @@ function createEmptyCourse(): Course {
     gradingMode: 'cohort',
     cohortMean: 68,
     cohortStdDev: 12,
-    manualPercentile: 20,
+    manualRank: 7,
     components: [
       {
         id: makeUid('att'),

@@ -1,6 +1,6 @@
 import { APP_PRESETS } from '../data/presets';
 import type { AssessmentComponent, Course, PrecisionMode } from '../types/cgpa';
-import { clamp } from './cgpaEngine';
+import { clamp, CLASS_SIZE } from './cgpaEngine';
 
 export const STORAGE_KEY = 'mirai-cgpa-studio-v1';
 const IDB_NAME = 'mirai-cgpa-studio-db';
@@ -61,6 +61,9 @@ function sanitizeCourse(raw: unknown): Course | null {
 
   if (components.length === 0) return null;
 
+  // Saves made before ranks existed hold a manual "top %" instead.
+  const legacyRank = (finiteOr(obj.manualPercentile, 15) / 100) * CLASS_SIZE;
+
   return {
     id: typeof obj.id === 'string' && obj.id ? obj.id : `course-${Math.random().toString(36).slice(2, 7)}`,
     code: typeof obj.code === 'string' ? obj.code : 'COURSE',
@@ -69,7 +72,7 @@ function sanitizeCourse(raw: unknown): Course | null {
     gradingMode: obj.gradingMode === 'manual' ? 'manual' : 'cohort',
     cohortMean: clamp(finiteOr(obj.cohortMean, 68), 20, 95),
     cohortStdDev: clamp(finiteOr(obj.cohortStdDev, 12), 4, 30),
-    manualPercentile: clamp(finiteOr(obj.manualPercentile, 15), 0.01, 100),
+    manualRank: clamp(Math.round(finiteOr(obj.manualRank, legacyRank)), 1, CLASS_SIZE),
     components,
   };
 }

@@ -17,7 +17,7 @@ export function createWebDevTemplate(overrides?: Partial<Course>): Course {
     gradingMode: overrides?.gradingMode ?? 'cohort',
     cohortMean: overrides?.cohortMean ?? 68,
     cohortStdDev: overrides?.cohortStdDev ?? 12,
-    manualPercentile: overrides?.manualPercentile ?? 8,
+    manualRank: overrides?.manualRank ?? 3,
     components: overrides?.components ?? [
       {
         id: 'web-att',
@@ -76,7 +76,7 @@ export function createDsaTemplate(overrides?: Partial<Course>): Course {
     gradingMode: overrides?.gradingMode ?? 'cohort',
     cohortMean: overrides?.cohortMean ?? 68,
     cohortStdDev: overrides?.cohortStdDev ?? 12,
-    manualPercentile: overrides?.manualPercentile ?? 24,
+    manualRank: overrides?.manualRank ?? 9,
     components: overrides?.components ?? [
       {
         id: 'dsa-att',
@@ -121,8 +121,8 @@ export function createDsaTemplate(overrides?: Partial<Course>): Course {
 
 /**
  * Verify Student A preset:
- * Web Dev: 10 + 8.8 + 9.2 + 13.5 + 17.0 + 29.5 = 88.0 -> z=(88-68)/12=+1.67 -> Top 4.78% -> A+ (10.0)
- * DSA: 8 + 7.5 + 16.0 + 18.5 + 26.0 = 76.0 -> z=(76-68)/12=+0.67 -> Top 25.25% -> A- (9.0)
+ * Web Dev: 10 + 8.8 + 9.2 + 13.5 + 17.0 + 29.5 = 88.0 -> z=(88-68)/12=+1.67 -> Top 4.78% -> Rank 2/34 -> A+ (10.0)
+ * DSA: 8 + 7.5 + 16.0 + 18.5 + 26.0 = 76.0 -> z=(76-68)/12=+0.67 -> Top 25.25% -> Rank 9/34 -> A- (9.0)
  * Mirai Track CGPA = (10.0 * 1.0 + 9.0 * 1.0) / 2.0 = 9.50
  * University Track CGPA = 8.77
  * Final CGPA = (9.50 * 0.60) + (8.77 * 0.40) = 9.208 -> 9.20 (truncated)

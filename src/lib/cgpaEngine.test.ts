@@ -3,9 +3,13 @@ import {
   applyPrecision,
   calculateAttendanceMarks,
   calculatePortfolio,
+  CLASS_SIZE,
+  estimateRank,
   estimateTopPercentile,
   evaluateCourse,
+  getBandRanks,
   mapPercentileToRubric,
+  MIRAI_RUBRIC,
   simulateWhatIf,
 } from './cgpaEngine';
 import { APP_PRESETS, createDsaTemplate, createWebDevTemplate } from '../data/presets';
@@ -52,6 +56,61 @@ describe('mapPercentileToRubric', () => {
   });
 });
 
+describe('class of 34', () => {
+  it('splits ranks 1–34 across the rubric bands and grades every rank accordingly', () => {
+    expect(CLASS_SIZE).toBe(34);
+    expect(MIRAI_RUBRIC.map((band) => getBandRanks(band))).toEqual(
+      [[1, 3], [4, 6], [7, 10], [11, 13], [14, 17], [18, 20], [21, 23], [24, 27], [28, 34]].map(
+        ([first, last]) => ({ first, last })
+      )
+    );
+    for (const band of MIRAI_RUBRIC) {
+      const { first, last } = getBandRanks(band);
+      for (let rank = first; rank <= last; rank++) {
+        const course = createWebDevTemplate({ gradingMode: 'manual', manualRank: rank });
+        expect(evaluateCourse(course)).toMatchObject({ classRank: rank, grade: band.grade });
+      }
+    }
+  });
+
+  it('keeps estimated ranks inside 1–34', () => {
+    expect(estimateRank(0.01)).toBe(1);
+    expect(estimateRank(50)).toBe(17);
+    expect(estimateRank(100)).toBe(34);
+  });
+
+  it('suggests the lowest Final Exam score that really earns the pass or the next grade', () => {
+    for (let other = 0; other <= 1; other += 0.05) {
+      const base = createDsaTemplate();
+      const course: Course = {
+        ...base,
+        components: base.components.map((c) =>
+          c.kind === 'standard' ? { ...c, rawMarks: c.maxWeight * other } : c
+        ),
+      };
+      const [sim] = simulateWhatIf([course], 8, {}).courseSimulations;
+      const at = (pct: number) =>
+        simulateWhatIf([course], 8, { [course.id]: pct }).simulated.evaluatedCourses[0];
+
+      const pass = sim.minFinalToPassPercent;
+      if (pass !== null) {
+        expect(at(pass).isFailOverride).toBe(false);
+        if (pass > 0) expect(at(pass - 0.1).isFailOverride).toBe(true);
+      }
+
+      const target = sim.nextTierTarget;
+      if (target?.requiredFinalPercent != null) {
+        const reached = at(target.requiredFinalPercent);
+        expect(reached.cgpa).toBeGreaterThanOrEqual(target.cgpa);
+        expect(reached.classRank).toBeLessThanOrEqual(target.maxRank);
+        if (target.requiredFinalPercent > 0) {
+          expect(at(target.requiredFinalPercent - 0.1).cgpa).toBeLessThan(target.cgpa);
+        }
+      }
+    }
+  });
+});
+
 describe('evaluateCourse & Failing Override', () => {
   it('forces Grade F and CGPA 4.0 when absolute score < 40% even in manual Top 1% mode', () => {
     const course: Course = {
@@ -62,7 +121,7 @@ describe('evaluateCourse & Failing Override', () => {
       gradingMode: 'manual',
       cohortMean: 68,
       cohortStdDev: 12,
-      manualPercentile: 1,
+      manualRank: 1,
       components: [
         {
           id: 'c1',
@@ -99,7 +158,7 @@ describe('evaluateCourse & Failing Override', () => {
       gradingMode: 'manual',
       cohortMean: 68,
       cohortStdDev: 12,
-      manualPercentile: 85,
+      manualRank: 29,
       components: [
         {
           id: 'c1',

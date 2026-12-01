@@ -173,12 +173,17 @@ describe('Mirai × University CGPA Studio UI', () => {
     fireEvent.blur(sdInput);
     expect(sdInput.value).toBe('15');
 
-    await user.click(screen.getByRole('button', { name: 'Manual Override' }));
-    const manualInput = screen.getByLabelText('Manual top percentile numeric input') as HTMLInputElement;
+    await user.click(screen.getByRole('button', { name: 'Enter My Rank' }));
+    const manualInput = screen.getByLabelText('Manual class rank numeric input') as HTMLInputElement;
     await user.clear(manualInput);
-    await user.type(manualInput, '12.5');
+    await user.type(manualInput, '12');
     fireEvent.blur(manualInput);
-    expect(manualInput.value).toBe('12.5');
+    expect(manualInput.value).toBe('12');
+
+    await user.clear(manualInput);
+    await user.type(manualInput, '99');
+    fireEvent.blur(manualInput);
+    expect(manualInput.value).toBe('34');
   });
 
   it('persists edited University CGPA, Class Mean, and What-If overrides across full unmount and remount', async () => {

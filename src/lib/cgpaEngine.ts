@@ -16,6 +16,7 @@ export const MIRAI_TRACK_WEIGHT = 0.6;
 export const UNIVERSITY_TRACK_WEIGHT = 0.4;
 export const FAIL_SCORE_THRESHOLD = 40;
 export const FAIL_CGPA = 4.0;
+export const CLASS_SIZE = 34;
 
 /**
  * Official Mirai CGPA Percentile Rubric (Slide 15).
@@ -208,51 +209,17 @@ export function estimateTopPercentile(
   return clamp(Math.round(topPct * 100) / 100, 0.01, 100);
 }
 
-/**
- * Acklam's inverse normal CDF approximation for computing target scores
- * corresponding to a desired top-percentile cutoff.
- */
-function inverseNormalCdf(p: number): number {
-  const clamped = clamp(p, 1e-6, 1 - 1e-6);
-  const a = [
-    -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
-    1.38357751867269e2, -3.066479806614716e1, 2.506628277459239,
-  ];
-  const b = [
-    -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2,
-    6.680131188771972e1, -1.328068155288572e1,
-  ];
-  const c = [
-    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838,
-    -2.549732539343734, 4.374664141464968, 2.938163982698783,
-  ];
-  const d = [
-    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996,
-    3.754408661907416,
-  ];
-  const pLow = 0.02425;
-  const pHigh = 1 - pLow;
+/** Estimated class rank (1 = topper): rank k covers the k-th 1/CLASS_SIZE slice of the curve. */
+export function estimateRank(topPercentile: number): number {
+  return clamp(Math.ceil((topPercentile / 100) * CLASS_SIZE), 1, CLASS_SIZE);
+}
 
-  if (clamped < pLow) {
-    const q = Math.sqrt(-2 * Math.log(clamped));
-    return (
-      (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-    );
-  }
-  if (clamped <= pHigh) {
-    const q = clamped - 0.5;
-    const r = q * q;
-    return (
-      ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) /
-      (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
-    );
-  }
-  const q = Math.sqrt(-2 * Math.log(1 - clamped));
-  return -(
-    (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-    ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-  );
+/** Ranks that fall inside a rubric band. A rank qualifies when rank / CLASS_SIZE is within the band. */
+export function getBandRanks(band: RubricBand): { first: number; last: number } {
+  return {
+    first: Math.floor((band.minPercentile * CLASS_SIZE) / 100) + 1,
+    last: Math.floor((band.maxPercentile * CLASS_SIZE) / 100),
+  };
 }
 
 /**
@@ -311,10 +278,13 @@ export function evaluateCourse(course: Course): EvaluatedCourse {
   const rawPercent = totalMaxWeight > 0 ? (totalEarnedMarks / totalMaxWeight) * 100 : 0;
   const totalScorePercent = clamp(Math.round(rawPercent * 10000) / 10000, 0, 100);
 
-  const resolvedPercentile =
+  const classRank =
     course.gradingMode === 'cohort'
-      ? estimateTopPercentile(totalScorePercent, course.cohortMean, course.cohortStdDev)
-      : clamp(course.manualPercentile, 0.01, 100);
+      ? estimateRank(
+          estimateTopPercentile(totalScorePercent, course.cohortMean, course.cohortStdDev)
+        )
+      : clamp(Math.round(course.manualRank), 1, CLASS_SIZE);
+  const resolvedPercentile = (classRank / CLASS_SIZE) * 100;
 
   const isFailOverride = totalScorePercent < FAIL_SCORE_THRESHOLD;
   let grade: LetterGrade;
@@ -346,6 +316,7 @@ export function evaluateCourse(course: Course): EvaluatedCourse {
     totalEarnedMarks: Math.round(totalEarnedMarks * 100) / 100,
     totalMaxWeight: Math.round(totalMaxWeight * 100) / 100,
     totalScorePercent: Math.round(totalScorePercent * 100) / 100,
+    classRank,
     topPercentile: resolvedPercentile,
     grade,
     cgpa,
@@ -417,22 +388,35 @@ export function calculatePortfolio(
   };
 }
 
+function withFinalExamPercent(course: Course, percent: number): Course {
+  const clampedPct = clamp(percent, 0, 100);
+  return {
+    ...course,
+    components: course.components.map((comp) =>
+      comp.kind === 'standard' && comp.isFinalExam
+        ? { ...comp, rawMarks: (clampedPct / 100) * Math.max(0, comp.maxWeight) }
+        : comp
+    ),
+  };
+}
+
 /**
- * Computes minimum Final Exam percentage (0-100) needed to reach a target
- * total course score percentage. Returns null if unreachable (> 100%).
+ * Lowest Final Exam percentage (0.1 steps) at which `isMet` holds, or null if even 100% falls short.
+ * Searches through evaluateCourse so a target always matches the grade it produces.
+ * `isMet` must stay true once true as the Final Exam score rises.
  */
-function requiredFinalPercentForTotalScore(
-  nonFinalEarned: number,
-  totalMaxWeight: number,
-  finalMaxWeight: number,
-  targetTotalPercent: number
+function minFinalExamPercent(
+  course: Course,
+  isMet: (evaluated: EvaluatedCourse) => boolean
 ): number | null {
-  if (finalMaxWeight <= 0 || totalMaxWeight <= 0) return null;
-  const requiredTotalMarks = (targetTotalPercent / 100) * totalMaxWeight;
-  const neededFinalMarks = Math.max(0, requiredTotalMarks - nonFinalEarned);
-  const neededPct = (neededFinalMarks / finalMaxWeight) * 100;
-  if (neededPct > 100.0001) return null;
-  return clamp(Math.round(neededPct * 10) / 10, 0, 100);
+  let low = 0;
+  let high = 1001;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (isMet(evaluateCourse(withFinalExamPercent(course, mid / 10)))) high = mid;
+    else low = mid + 1;
+  }
+  return low <= 1000 ? low / 10 : null;
 }
 
 /**
@@ -449,21 +433,7 @@ export function simulateWhatIf(
 
   const simulatedCourses: Course[] = courses.map((course) => {
     const overridePct = finalExamPercentOverrides[course.id];
-    if (overridePct === undefined) return course;
-
-    const clampedPct = clamp(overridePct, 0, 100);
-    return {
-      ...course,
-      components: course.components.map((comp) => {
-        if (comp.kind === 'standard' && comp.isFinalExam) {
-          return {
-            ...comp,
-            rawMarks: (clampedPct / 100) * Math.max(0, comp.maxWeight),
-          };
-        }
-        return comp;
-      }),
-    };
+    return overridePct === undefined ? course : withFinalExamPercent(course, overridePct);
   });
 
   const simulated = calculatePortfolio(simulatedCourses, universityCgpaInput, precisionMode);
@@ -477,13 +447,7 @@ export function simulateWhatIf(
       }
 
       const finalMaxWeight = baseEval.finalExamComponent.maxWeight;
-      const nonFinalEarned = baseEval.totalEarnedMarks - baseEval.finalExamComponent.currentMarks;
-      const minFinalToPassPercent = requiredFinalPercentForTotalScore(
-        nonFinalEarned,
-        baseEval.totalMaxWeight,
-        finalMaxWeight,
-        FAIL_SCORE_THRESHOLD
-      );
+      const minFinalToPassPercent = minFinalExamPercent(course, (e) => !e.isFailOverride);
 
       let nextTierTarget: WhatIfCourseSimulation['nextTierTarget'] = null;
       if (course.gradingMode === 'cohort') {
@@ -496,21 +460,11 @@ export function simulateWhatIf(
               : null;
 
         if (targetBand) {
-          const zCutoff = inverseNormalCdf(1 - targetBand.maxPercentile / 100);
-          const neededScoreForCohort = Math.max(
-            FAIL_SCORE_THRESHOLD,
-            course.cohortMean + zCutoff * Math.max(0.01, course.cohortStdDev)
-          );
-          const reqPct = requiredFinalPercentForTotalScore(
-            nonFinalEarned,
-            baseEval.totalMaxWeight,
-            finalMaxWeight,
-            neededScoreForCohort
-          );
           nextTierTarget = {
             grade: targetBand.grade,
             cgpa: targetBand.cgpa,
-            requiredFinalPercent: reqPct,
+            maxRank: getBandRanks(targetBand).last,
+            requiredFinalPercent: minFinalExamPercent(course, (e) => e.cgpa >= targetBand.cgpa),
           };
         }
       }

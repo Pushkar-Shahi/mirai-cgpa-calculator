@@ -51,7 +51,7 @@ export interface Course {
   gradingMode: GradingMode;
   cohortMean: number;
   cohortStdDev: number;
-  manualPercentile: number;
+  manualRank: number;
   components: AssessmentComponent[];
 }
 
@@ -76,6 +76,7 @@ export interface EvaluatedCourse {
   totalEarnedMarks: number;
   totalMaxWeight: number;
   totalScorePercent: number;
+  classRank: number;
   topPercentile: number;
   grade: LetterGrade;
   cgpa: number;
@@ -133,6 +134,7 @@ export interface WhatIfCourseSimulation {
   nextTierTarget: {
     grade: Exclude<LetterGrade, 'F'>;
     cgpa: number;
+    maxRank: number;
     requiredFinalPercent: number | null;
   } | null;
 }

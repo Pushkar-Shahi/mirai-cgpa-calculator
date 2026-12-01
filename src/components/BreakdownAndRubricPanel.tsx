@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BookMarked, Table2 } from 'lucide-react';
-import { ATTENDANCE_TIERS, MIRAI_RUBRIC } from '../lib/cgpaEngine';
+import { ATTENDANCE_TIERS, CLASS_SIZE, getBandRanks, MIRAI_RUBRIC } from '../lib/cgpaEngine';
 import { formatFixed2, getGradeBadgeClasses } from '../lib/gradeStyles';
 import type { EvaluatedCourse, PortfolioEvaluation } from '../types/cgpa';
 
@@ -108,12 +108,10 @@ export function BreakdownAndRubricPanel({
                     </div>
                     <div>
                       <span className="block text-[11px] text-slate-600 dark:text-slate-400">
-                        Percentile
+                        Class Rank
                       </span>
                       <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
-                        {course.isFailOverride
-                          ? '<40%'
-                          : `Top ${course.topPercentile.toFixed(1)}%`}
+                        {course.isFailOverride ? '<40%' : `${course.classRank} of ${CLASS_SIZE}`}
                       </span>
                     </div>
                     <div className="text-right">
@@ -142,13 +140,13 @@ export function BreakdownAndRubricPanel({
 
           {/* Tablet & Desktop Table (≥ 640px) */}
           <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs [&_td+td]:pl-2 [&_th+th]:pl-2">
               <thead>
                 <tr className="border-b border-slate-200 text-[11px] font-bold tracking-wider text-slate-600 uppercase dark:border-slate-800 dark:text-slate-300">
                   <th className="pb-2.5">Course</th>
                   <th className="pb-2.5 text-right">Credits</th>
                   <th className="pb-2.5 text-right">Score</th>
-                  <th className="pb-2.5 text-right">Percentile</th>
+                  <th className="pb-2.5 text-right">Rank</th>
                   <th className="pb-2.5 text-center">Grade</th>
                   <th className="pb-2.5 text-right">CGPA</th>
                   <th className="pb-2.5 text-right">QP</th>
@@ -186,7 +184,9 @@ export function BreakdownAndRubricPanel({
                           </span>
                         ) : (
                           <>
-                            Top {course.topPercentile.toFixed(1)}%
+                            <span title={`Top ${course.topPercentile.toFixed(1)}%`}>
+                              {course.classRank}/{CLASS_SIZE}
+                            </span>
                             <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
                               ({course.gradingMode === 'cohort' ? 'Est' : 'Man'})
                             </span>
@@ -248,6 +248,7 @@ export function BreakdownAndRubricPanel({
                 <thead className="bg-[#0f1e36] text-white">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Percentile Range</th>
+                    <th className="px-3 py-2 font-semibold">Ranks (of {CLASS_SIZE})</th>
                     <th className="px-3 py-2 text-center font-semibold">Grade</th>
                     <th className="px-3 py-2 text-right font-semibold">CGPA</th>
                   </tr>
@@ -256,6 +257,7 @@ export function BreakdownAndRubricPanel({
                   {MIRAI_RUBRIC.map((band) => {
                     const isActive =
                       activeCourse && !activeCourse.isFailOverride && activeCourse.grade === band.grade;
+                    const { first, last } = getBandRanks(band);
                     return (
                       <tr
                         key={band.grade}
@@ -267,6 +269,12 @@ export function BreakdownAndRubricPanel({
                       >
                         <td className="px-3 py-2 text-slate-800 dark:text-slate-200">
                           {band.rangeText}
+                        </td>
+                        <td className="font-mono-num px-3 py-2 whitespace-nowrap text-slate-800 dark:text-slate-200">
+                          {first}–{last}
+                          <span className="ml-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            ({last - first + 1})
+                          </span>
                         </td>
                         <td className="px-3 py-2 text-center">
                           <span
@@ -290,7 +298,7 @@ export function BreakdownAndRubricPanel({
                         : 'bg-rose-50/50 dark:bg-rose-500/5'
                     }
                   >
-                    <td className="px-3 py-2 text-rose-800 dark:text-rose-200">
+                    <td colSpan={2} className="px-3 py-2 text-rose-800 dark:text-rose-200">
                       Absolute Score &lt; 40.00% (Failing Override)
                     </td>
                     <td className="px-3 py-2 text-center">

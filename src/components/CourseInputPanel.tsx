@@ -8,7 +8,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import { clamp, evaluateCourse, MIRAI_RUBRIC } from '../lib/cgpaEngine';
+import { clamp, CLASS_SIZE, evaluateCourse, getBandRanks, MIRAI_RUBRIC } from '../lib/cgpaEngine';
 import { getGradeBadgeClasses, getProgressBarColor } from '../lib/gradeStyles';
 import type { Course, EvaluatedCourse } from '../types/cgpa';
 import { DualScoreInput } from './DualScoreInput';
@@ -29,12 +29,12 @@ function MiniCohortBellCurve({
   score,
   mean,
   stdDev,
-  topPercentile,
+  classRank,
 }: {
   score: number;
   mean: number;
   stdDev: number;
-  topPercentile: number;
+  classRank: number;
 }) {
   const safeStd = Math.max(2, stdDev);
   // Build SVG path for Normal PDF over x in [0, 100]
@@ -79,7 +79,7 @@ function MiniCohortBellCurve({
       <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
         <span>Mean: {mean}%</span>
         <span className="font-semibold text-teal-700 dark:text-teal-300">
-          You: {score.toFixed(1)}% (Top {topPercentile.toFixed(1)}%)
+          You: {score.toFixed(1)}% (≈ Rank {classRank}/{CLASS_SIZE})
         </span>
       </div>
     </div>
@@ -260,7 +260,7 @@ export function CourseInputPanel({
               <span className="font-bold">Failing Override Active (&lt; 40%):</span> Your absolute
               course score is <strong>{activeEval.totalScorePercent.toFixed(2)}%</strong>. Per the
               Mirai Rubric, any score below 40% immediately assigns Grade <strong>F</strong> and{' '}
-              <strong>4.0 CGPA</strong> regardless of cohort percentile.
+              <strong>4.0 CGPA</strong> regardless of class rank.
             </div>
           </div>
         )}
@@ -463,10 +463,10 @@ export function CourseInputPanel({
               <TrendingUp className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
               <div>
                 <h3 className="text-xs font-bold tracking-wide text-slate-800 uppercase dark:text-slate-200">
-                  Percentile Rubric Resolution (Score ≥ 40%)
+                  Class Rank · {CLASS_SIZE} Students (Score ≥ 40%)
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Estimate cohort percentile dynamically from class curve or enter your exact rank
+                  Estimate your rank from the class curve, or enter your exact rank
                 </p>
               </div>
             </div>
@@ -492,7 +492,7 @@ export function CourseInputPanel({
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
                 }`}
               >
-                Manual Override
+                Enter My Rank
               </button>
             </div>
           </div>
@@ -565,7 +565,7 @@ export function CourseInputPanel({
                   score={activeEval.totalScorePercent}
                   mean={activeCourse.cohortMean}
                   stdDev={activeCourse.cohortStdDev}
-                  topPercentile={activeEval.topPercentile}
+                  classRank={activeEval.classRank}
                 />
               </div>
             </div>
@@ -576,33 +576,35 @@ export function CourseInputPanel({
                 <input
                   type="range"
                   min={1}
-                  max={100}
-                  step={0.5}
-                  aria-label="Manual top percentile rank"
-                  value={activeCourse.manualPercentile}
+                  max={CLASS_SIZE}
+                  step={1}
+                  aria-label="Manual class rank"
+                  value={activeCourse.manualRank}
                   onChange={(e) =>
                     onUpdateCourse({
                       ...activeCourse,
-                      manualPercentile: clamp(parseFloat(e.target.value), 0.01, 100),
+                      manualRank: clamp(parseInt(e.target.value, 10), 1, CLASS_SIZE),
                     })
                   }
                   className="studio-slider flex-1 bg-slate-200 text-teal-600 dark:bg-slate-700 dark:text-teal-400"
                 />
                 <div className="flex min-h-[42px] items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 md:min-h-[34px] dark:border-slate-700 dark:bg-slate-950">
-                  <span className="mr-1 text-xs font-medium text-slate-600 dark:text-slate-400">Top</span>
+                  <span className="mr-1 text-xs font-medium text-slate-600 dark:text-slate-400">Rank</span>
                   <NumericDraftInput
-                    value={activeCourse.manualPercentile}
-                    min={0.01}
-                    max={100}
-                    step="any"
-                    decimals={2}
-                    ariaLabel="Manual top percentile numeric input"
-                    onChangeValue={(nextPct) =>
-                      onUpdateCourse({ ...activeCourse, manualPercentile: nextPct })
+                    value={activeCourse.manualRank}
+                    min={1}
+                    max={CLASS_SIZE}
+                    step={1}
+                    decimals={0}
+                    ariaLabel="Manual class rank numeric input"
+                    onChangeValue={(nextRank) =>
+                      onUpdateCourse({ ...activeCourse, manualRank: Math.round(nextRank) })
                     }
                     className="font-mono-num w-14 bg-transparent text-right text-base font-bold text-slate-900 outline-none sm:w-12 sm:text-xs dark:text-white"
                   />
-                  <span className="ml-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">%</span>
+                  <span className="ml-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    / {CLASS_SIZE}
+                  </span>
                 </div>
               </div>
 
@@ -611,9 +613,9 @@ export function CourseInputPanel({
                   aria-label="Quick select rubric band"
                   value=""
                   onChange={(e) => {
-                    const midpoint = parseFloat(e.target.value);
-                    if (!Number.isNaN(midpoint)) {
-                      onUpdateCourse({ ...activeCourse, manualPercentile: midpoint });
+                    const midRank = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(midRank)) {
+                      onUpdateCourse({ ...activeCourse, manualRank: midRank });
                     }
                   }}
                   className="min-h-[42px] w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 outline-none focus:border-teal-500 md:min-h-[34px] md:text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
@@ -621,14 +623,14 @@ export function CourseInputPanel({
                   <option value="" disabled>
                     Jump to Rubric Band…
                   </option>
-                  {MIRAI_RUBRIC.map((band) => (
-                    <option
-                      key={band.grade}
-                      value={(band.minPercentile + band.maxPercentile) / 2}
-                    >
-                      {band.rangeText} → {band.grade} ({band.cgpa.toFixed(1)})
-                    </option>
-                  ))}
+                  {MIRAI_RUBRIC.map((band) => {
+                    const { first, last } = getBandRanks(band);
+                    return (
+                      <option key={band.grade} value={Math.round((first + last) / 2)}>
+                        Ranks {first}–{last} → {band.grade} ({band.cgpa.toFixed(1)})
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
