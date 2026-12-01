@@ -59,9 +59,9 @@ export function BreakdownAndRubricPanel({
       </div>
 
       {tab === 'breakdown' ? (
-        <div className="mt-4">
-          {/* Mobile Bento Cards (< 640px) — Zero horizontal table scroll */}
-          <div className="space-y-2.5 sm:hidden">
+        <div className="@container mt-4">
+          {/* Bento cards while the panel is narrower than the table — Zero horizontal table scroll */}
+          <div className="space-y-2.5 @min-[344px]:hidden">
             {portfolio.evaluatedCourses.map((course) => {
               const isSelected = course.courseId === selectedCourseId;
               return (
@@ -138,8 +138,8 @@ export function BreakdownAndRubricPanel({
             </div>
           </div>
 
-          {/* Tablet & Desktop Table (≥ 640px) */}
-          <div className="hidden overflow-x-auto sm:block">
+          {/* Table once the panel is wide enough to hold it */}
+          <div className="hidden overflow-x-auto @min-[344px]:block">
             <table className="w-full text-left text-xs [&_td+td]:pl-1 [&_th+th]:pl-1 xl:[&_td+td]:pl-2 xl:[&_th+th]:pl-2">
               <thead>
                 <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase xl:tracking-wider dark:border-slate-800 dark:text-slate-300">
